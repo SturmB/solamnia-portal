@@ -1,6 +1,7 @@
 <?php
 
 use App\Concerns\ProfileValidationRules;
+use App\Exceptions\LldapException;
 use App\Services\Lldap;
 /* @chisel-email-verification */
 use Illuminate\Contracts\Auth\MustVerifyEmail;
@@ -37,7 +38,14 @@ new #[Title('Profile settings')] class extends Component {
         $validated = $this->validate($this->profileRules($user->id));
 
         if ($user->username) {
-            $lldap->updateDisplayName($user->username, $validated['name']);
+            try {
+                $lldap->updateDisplayName($user->username, $validated['name']);
+            } catch (LldapException $e) {
+                report($e);
+                $this->addError('name', __("We couldn't save your name just now. Please try again in a few minutes."));
+
+                return;
+            }
         }
 
         $user->fill($validated);
