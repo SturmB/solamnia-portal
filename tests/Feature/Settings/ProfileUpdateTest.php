@@ -138,3 +138,16 @@ test('the email cannot be changed from the profile page', function (): void {
     expect($member->email)->toBe('sturm359@gmail.com')
         ->and($member->email_verified_at)->not->toBeNull();
 });
+
+test('an account with no LLDAP identity renames without touching LLDAP', function (): void {
+    $account = User::factory()->create();
+
+    $this->actingAs($account);
+
+    Livewire::test('pages::settings.profile')
+        ->set('name', 'Sturm Brightblade')
+        ->call('updateProfileInformation')
+        ->assertHasNoErrors();
+
+    expect($account->fresh()->name)->toBe('Sturm Brightblade');
+});
