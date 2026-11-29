@@ -35,7 +35,7 @@ new #[Title('Profile settings')] class extends Component {
     {
         $user = Auth::user();
 
-        $validated = $this->validate($this->profileRules($user->id));
+        $validated = $this->validate(['name' => $this->nameRules()]);
 
         if ($user->username) {
             try {
@@ -48,13 +48,7 @@ new #[Title('Profile settings')] class extends Component {
             }
         }
 
-        $user->fill($validated);
-
-        if ($user->isDirty('email')) {
-            $user->email_verified_at = null;
-        }
-
-        $user->save();
+        $user->update($validated);
 
         Flux::toast(variant: 'success', text: __('Profile updated.'));
     }
@@ -102,7 +96,8 @@ new #[Title('Profile settings')] class extends Component {
             <flux:input wire:model="name" :label="__('Name')" type="text" required autofocus autocomplete="name" />
 
             <div>
-                <flux:input wire:model="email" :label="__('Email')" type="email" required autocomplete="email" />
+                <flux:input wire:model="email" :label="__('Email')" type="email" readonly
+                    :description="__('Email changes are coming soon.')" autocomplete="email" />
 
                 {{-- @chisel-email-verification --}}
                 @if ($this->hasUnverifiedEmail)
