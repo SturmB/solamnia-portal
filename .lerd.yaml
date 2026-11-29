@@ -10,3 +10,5 @@ services:
   - redis
 workers:
   - vite
+env_passthrough:
+  - XDEBUG_CONFIG

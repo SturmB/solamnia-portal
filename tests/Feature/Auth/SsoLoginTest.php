@@ -132,6 +132,16 @@ test('a changed email updates the bound account rather than creating another', f
         ->and($member->refresh()->email)->toBe('new@example.com');
 });
 
+test("sso login records the member's LLDAP username", function (): void {
+    $member = User::factory()->sso()->create(['oidc_sub' => 'authelia-sub-1']);
+
+    Socialite::fake('authelia', autheliaUser());
+
+    $this->get(route('auth.callback'));
+
+    expect($member->fresh()->username)->toBe('testmember');
+});
+
 test('a member lands where they were going after signing in', function (): void {
     User::factory()->sso()->create(['oidc_sub' => 'authelia-sub-1']);
 

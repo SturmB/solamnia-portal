@@ -1,6 +1,8 @@
 <?php
 
 use App\Concerns\ProfileValidationRules;
+use App\Exceptions\LldapException;
+use App\Services\Lldap;
 /* @chisel-email-verification */
 use Illuminate\Contracts\Auth\MustVerifyEmail;
 /* @end-chisel-email-verification */
@@ -8,6 +10,7 @@ use Flux\Flux;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Session;
 use Livewire\Attributes\Computed;
+use Livewire\Attributes\Locked;
 use Livewire\Attributes\Title;
 use Livewire\Component;
 
@@ -15,6 +18,7 @@ new #[Title('Profile settings')] class extends Component {
     use ProfileValidationRules;
 
     public string $name = '';
+    #[Locked]
     public string $email = '';
 
     /**
@@ -29,19 +33,24 @@ new #[Title('Profile settings')] class extends Component {
     /**
      * Update the profile information for the currently authenticated user.
      */
-    public function updateProfileInformation(): void
+    public function updateProfileInformation(Lldap $lldap): void
     {
         $user = Auth::user();
 
-        $validated = $this->validate($this->profileRules($user->id));
+        $validated = $this->validate(['name' => $this->nameRules()]);
 
-        $user->fill($validated);
+        if ($user->username) {
+            try {
+                $lldap->updateDisplayName($user->username, $validated['name']);
+            } catch (LldapException $e) {
+                report($e);
+                $this->addError('name', __("We couldn't save your name just now. Please try again in a few minutes."));
 
-        if ($user->isDirty('email')) {
-            $user->email_verified_at = null;
+                return;
+            }
         }
 
-        $user->save();
+        $user->update($validated);
 
         Flux::toast(variant: 'success', text: __('Profile updated.'));
     }
@@ -89,7 +98,8 @@ new #[Title('Profile settings')] class extends Component {
             <flux:input wire:model="name" :label="__('Name')" type="text" required autofocus autocomplete="name" />
 
             <div>
-                <flux:input wire:model="email" :label="__('Email')" type="email" required autocomplete="email" />
+                <flux:input wire:model="email" :label="__('Email')" type="email" readonly
+                    :description="__('Email changes are coming soon.')" autocomplete="email" />
 
                 {{-- @chisel-email-verification --}}
                 @if ($this->hasUnverifiedEmail)
@@ -104,7 +114,7 @@ new #[Title('Profile settings')] class extends Component {
                         </flux:text>
 
                         @if (session('status') === 'verification-link-sent')
-                            <flux:text class="!dark:text-green-400 mt-2 font-medium !text-green-600">
+                            <flux:text class="text-green-600! dark:text-green-400! mt-2 font-medium">
                                 {{ __('A new verification link has been sent to your email address.') }}
                             </flux:text>
                         @endif

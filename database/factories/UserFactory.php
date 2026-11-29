@@ -34,6 +34,7 @@ class UserFactory extends Factory
             'two_factor_secret' => null,
             'two_factor_recovery_codes' => null,
             'two_factor_confirmed_at' => null,
+            'username' => null,
         ];
     }
 
@@ -77,6 +78,7 @@ class UserFactory extends Factory
         return $this->state(fn (array $attributes): array => [
             'password' => null,
             'oidc_sub' => fake()->uuid(),
+            'username' => fake()->unique()->username(),
         ]);
     }
 }
