@@ -135,3 +135,19 @@ test("a member's name is unchanged when LLDAP refuses the update", function (): 
 
     expect($member->fresh())->name->toBe('Sturm');
 });
+
+test('a blank or over-long display name is refused', function (string $name): void {
+    $member = User::factory()->sso()->create(['name' => 'Sturm']);
+
+    $this->actingAs($member);
+
+    Livewire::test('pages::settings.profile')
+        ->set('name', $name)
+        ->call('updateProfileInformation')
+        ->assertHasErrors('name');
+
+    expect($member->fresh())->name->toBe('Sturm');
+})->with([
+    'blank' => [''],
+    'over 255 characters' => [str_repeat('a', 256)],
+]);
