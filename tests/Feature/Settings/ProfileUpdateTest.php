@@ -4,6 +4,7 @@ use App\Models\User;
 use Illuminate\Http\Client\Request;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Str;
+use Livewire\Features\SupportLockedProperties\CannotUpdateLockedPropertyException;
 use Livewire\Livewire;
 
 beforeEach(function (): void {
@@ -121,17 +122,10 @@ test('a blank or over-long display name is refused', function (string $name): vo
 test('the email cannot be changed from the profile page', function (): void {
     $member = User::factory()->sso()->create(['email' => 'sturm359@gmail.com']);
 
-    Http::fake([
-        'lldap/auth/simple/login' => Http::response(['token' => 'jwt-abc']),
-        'lldap/api/graphql' => Http::response(['data' => ['updateUser' => ['ok' => true]]]),
-    ]);
-
     $this->actingAs($member);
 
-    Livewire::test('pages::settings.profile')
-        ->set('email', 'raistlin@example.com')
-        ->call('updateProfileInformation')
-        ->assertHasNoErrors();
+    expect(fn () => Livewire::test('pages::settings.profile')->set('email', 'raistlin@example.com'))
+        ->toThrow(CannotUpdateLockedPropertyException::class);
 
     $member->refresh();
 
