@@ -1,14 +1,10 @@
 <?php
 
 use App\Concerns\ProfileValidationRules;
-
-/* @chisel-email-verification */
-
 use App\Services\Lldap;
+/* @chisel-email-verification */
 use Illuminate\Contracts\Auth\MustVerifyEmail;
-
 /* @end-chisel-email-verification */
-
 use Flux\Flux;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Session;
@@ -113,7 +109,7 @@ new #[Title('Profile settings')] class extends Component {
                         </flux:text>
 
                         @if (session('status') === 'verification-link-sent')
-                            <flux:text class="!dark:text-green-400 mt-2 font-medium !text-green-600">
+                            <flux:text class="text-green-600! dark:text-green-400! mt-2 font-medium">
                                 {{ __('A new verification link has been sent to your email address.') }}
                             </flux:text>
                         @endif
