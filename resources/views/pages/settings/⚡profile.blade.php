@@ -1,9 +1,14 @@
 <?php
 
 use App\Concerns\ProfileValidationRules;
+
 /* @chisel-email-verification */
+
+use App\Services\Lldap;
 use Illuminate\Contracts\Auth\MustVerifyEmail;
+
 /* @end-chisel-email-verification */
+
 use Flux\Flux;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Session;
@@ -29,11 +34,15 @@ new #[Title('Profile settings')] class extends Component {
     /**
      * Update the profile information for the currently authenticated user.
      */
-    public function updateProfileInformation(): void
+    public function updateProfileInformation(Lldap $lldap): void
     {
         $user = Auth::user();
 
         $validated = $this->validate($this->profileRules($user->id));
+
+        if ($user->username) {
+            $lldap->updateDisplayName($user->username, $validated['name']);
+        }
 
         $user->fill($validated);
 

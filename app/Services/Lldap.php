@@ -42,6 +42,14 @@ class Lldap
         );
     }
 
+    public function updateDisplayName(string $id, string $displayName): void
+    {
+        $this->graphql(
+            'mutation ($user: UpdateUserInput!) { updateUser(user: $user) { ok } }',
+            ['user' => ['id' => $id, 'displayName' => $displayName]],
+        );
+    }
+
     public function addUserToGroup(string $id, string $groupName): void
     {
         $this->graphql(
