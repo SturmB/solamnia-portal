@@ -66,6 +66,7 @@ class SsoCallbackController extends Controller
             'name' => $claims->getName(),
             'email' => $email,
             'oidc_sub' => $claims->getId(),
+            'username' => $claims->preferred_username,
         ])->save();
 
         Auth::login($member, remember: true);
