@@ -22,40 +22,6 @@ test('profile page is displayed', function (): void {
     $this->get(route('profile.edit'))->assertOk();
 });
 
-test('profile information can be updated', function (): void {
-    $user = User::factory()->create();
-
-    $this->actingAs($user);
-
-    $response = Livewire::test('pages::settings.profile')
-        ->set('name', 'Test User')
-        ->set('email', 'test@example.com')
-        ->call('updateProfileInformation');
-
-    $response->assertHasNoErrors();
-
-    $user->refresh();
-
-    expect($user->name)->toEqual('Test User');
-    expect($user->email)->toEqual('test@example.com');
-    expect($user->email_verified_at)->toBeNull();
-});
-
-test('email verification status is unchanged when email address is unchanged', function (): void {
-    $user = User::factory()->create();
-
-    $this->actingAs($user);
-
-    $response = Livewire::test('pages::settings.profile')
-        ->set('name', 'Test User')
-        ->set('email', $user->email)
-        ->call('updateProfileInformation');
-
-    $response->assertHasNoErrors();
-
-    expect($user->refresh()->email_verified_at)->not->toBeNull();
-});
-
 test('user can delete their account', function (): void {
     $user = User::factory()->create();
 
@@ -151,3 +117,24 @@ test('a blank or over-long display name is refused', function (string $name): vo
     'blank' => [''],
     'over 255 characters' => [str_repeat('a', 256)],
 ]);
+
+test('the email cannot be changed from the profile page', function (): void {
+    $member = User::factory()->sso()->create(['email' => 'sturm359@gmail.com']);
+
+    Http::fake([
+        'lldap/auth/simple/login' => Http::response(['token' => 'jwt-abc']),
+        'lldap/api/graphql' => Http::response(['data' => ['updateUser' => ['ok' => true]]]),
+    ]);
+
+    $this->actingAs($member);
+
+    Livewire::test('pages::settings.profile')
+        ->set('email', 'raistlin@example.com')
+        ->call('updateProfileInformation')
+        ->assertHasNoErrors();
+
+    $member->refresh();
+
+    expect($member->email)->toBe('sturm359@gmail.com')
+        ->and($member->email_verified_at)->not->toBeNull();
+});
