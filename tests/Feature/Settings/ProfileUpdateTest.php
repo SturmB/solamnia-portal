@@ -117,3 +117,21 @@ test("a member's new display name is saved to LLDAP and the portal", function ()
         && Str::contains($request['query'], 'updateUser')
         && $request['variables']['user'] === ['id' => 'brightblade', 'displayName' => 'Sturm Brightblade']);
 });
+
+test("a member's name is unchanged when LLDAP refuses the update", function (): void {
+    $member = User::factory()->sso()->create(['name' => 'Sturm']);
+
+    Http::fake([
+        'lldap/auth/simple/login' => Http::response(['token' => 'jwt-abc']),
+        'lldap/api/graphql' => Http::response(['errors' => [['message' => 'Entity not found']]]),
+    ]);
+
+    $this->actingAs($member);
+
+    Livewire::test('pages::settings.profile')
+        ->set('name', 'Sturm Brightblade')
+        ->call('updateProfileInformation')
+        ->assertHasErrors('name');
+
+    expect($member->fresh())->name->toBe('Sturm');
+});
