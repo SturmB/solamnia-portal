@@ -77,6 +77,7 @@ class UserFactory extends Factory
         return $this->state(fn (array $attributes): array => [
             'password' => null,
             'oidc_sub' => fake()->uuid(),
+            'username' => fake()->unique()->username(),
         ]);
     }
 }
