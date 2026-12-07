@@ -81,9 +81,15 @@ class Lldap
     /**
      * Whether this is the Member's current password, checked by binding to LDAP
      * as the Member. The password never enters an exception message.
+     * Since LDAP treats an empty password as an anonymous bind and reports success,
+     * we refuse it up front.
      */
     public function checkPassword(string $id, #[SensitiveParameter] string $password): bool
     {
+        if ($password === '') {
+            return false;
+        }
+
         $ldap = app(LdapConnection::class);
 
         if ($ldap->bind($this->dn($id), $password)) {
