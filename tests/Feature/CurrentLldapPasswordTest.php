@@ -15,9 +15,23 @@ it('refuses a wrong current password', function (): void {
     });
 
     $validator = Validator::make(
-        ['current_password' => 'incorrect horse battery'],
+        ['current_password' => 'correct horse battery'],
         ['current_password' => [new CurrentLldapPassword('brightblade')]],
     );
 
     expect($validator->errors()->first('current_password'))->toBe('The password is incorrect.');
+});
+
+it('accepts the current password', function (): void {
+    $this->mock(LdapConnection::class, function ($mock): void {
+        $mock->shouldReceive('bind')->andReturnTrue();
+        $mock->shouldNotReceive('errno');
+    });
+
+    $validator = Validator::make(
+        ['current_password' => 'correct horse battery'],
+        ['current_password' => [new CurrentLldapPassword('brightblade')]],
+    );
+
+    expect($validator->passes())->toBeTrue();
 });
