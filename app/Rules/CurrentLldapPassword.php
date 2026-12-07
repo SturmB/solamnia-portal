@@ -2,6 +2,7 @@
 
 namespace App\Rules;
 
+use App\Exceptions\LldapException;
 use App\Services\Lldap;
 use Carbon\CarbonInterval;
 use Closure;
@@ -35,7 +36,16 @@ class CurrentLldapPassword implements ValidationRule
             return;
         }
 
-        if (! is_string($value) || ! app(Lldap::class)->checkPassword($this->username, $value)) {
+        try {
+            $isCorrect = is_string($value) && app(Lldap::class)->checkPassword($this->username, $value);
+        } catch (LldapException $e) {
+            report($e);
+            $fail(__("We couldn't check your password just now. Please try again in a few minutes."));
+
+            return;
+        }
+
+        if (! $isCorrect) {
             RateLimiter::hit($key, self::LOCKOUT_SECONDS);
             $fail('validation.current_password')->translate();
         }
