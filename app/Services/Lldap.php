@@ -19,6 +19,9 @@ class Lldap
 {
     public const string MEMBERS_GROUP = 'members';
 
+    /** LDAP result code 49: the DN exists but the password is wrong. */
+    private const int INVALID_CREDENTIALS = 49;
+
     /**
      * @return array{id: string, email: string}|null
      */
@@ -81,7 +84,17 @@ class Lldap
      */
     public function checkPassword(string $id, #[SensitiveParameter] string $password): bool
     {
-        return app(LdapConnection::class)->bind($this->dn($id), $password);
+        $ldap = app(LdapConnection::class);
+
+        if ($ldap->bind($this->dn($id), $password)) {
+            return true;
+        }
+
+        if ($ldap->errno() === self::INVALID_CREDENTIALS) {
+            return false;
+        }
+
+        throw new LldapException("LLDAP could not check the password for '{$id}': {$ldap->error()}");
     }
 
     private function dn(string $id): string

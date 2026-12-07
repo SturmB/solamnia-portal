@@ -45,4 +45,9 @@ class LdapConnection
     {
         return ldap_error($this->connection);
     }
+
+    public function errno(): int
+    {
+        return ldap_errno($this->connection);
+    }
 }
