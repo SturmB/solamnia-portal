@@ -78,3 +78,19 @@ it("confirms a member's password by binding as that member", function (): void {
 
     expect(app(Lldap::class)->checkPassword('brightblade', 'correct horse battery'))->toBeTrue();
 });
+
+it('raises LldapException without the password when LDAP itself fails', function (): void {
+    $this->mock(LdapConnection::class, function ($mock): void {
+        $mock->shouldReceive('bind')->andReturnFalse();
+        $mock->shouldReceive('errno')->andReturn(-1);
+        $mock->shouldReceive('error')->andReturn("Can't contact LDAP server");
+    });
+
+    expect(fn () => app(Lldap::class)->checkPassword('brightblade', 'correct horse battery'))
+        ->toThrow(function (LldapException $e): void {
+            expect($e->getMessage())
+                ->toContain("Can't contact LDAP server")
+                ->toContain('could not check the password')
+                ->not->toContain('correct horse battery');
+        });
+});
