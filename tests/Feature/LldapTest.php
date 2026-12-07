@@ -67,3 +67,14 @@ it('raises LldapException when the LDAP URL is not configured', function (): voi
     expect(fn () => app(Lldap::class)->setPassword('brightblade', 'correct horse battery'))
         ->toThrow(LldapException::class, 'LLDAP_LDAP_URL is not set.');
 });
+
+it("confirms a member's password by binding as that member", function (): void {
+    $this->mock(LdapConnection::class, function ($mock): void {
+        $mock->shouldReceive('bind')
+            ->once()
+            ->with('uid=brightblade,ou=people,dc=solamnia,dc=tv', 'correct horse battery')
+            ->andReturnTrue();
+    });
+
+    expect(app(Lldap::class)->checkPassword('brightblade', 'correct horse battery'))->toBeTrue();
+});
