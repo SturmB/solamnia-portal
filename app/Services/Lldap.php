@@ -75,6 +75,15 @@ class Lldap
         }
     }
 
+    /**
+     * Whether this is the Member's current password, checked by binding to LDAP
+     * as the Member. The password never enters an exception message.
+     */
+    public function checkPassword(string $id, #[SensitiveParameter] string $password): bool
+    {
+        return app(LdapConnection::class)->bind($this->dn($id), $password);
+    }
+
     private function dn(string $id): string
     {
         return 'uid='.ldap_escape($id, flags: LDAP_ESCAPE_DN).',ou=people,'.config('services.lldap.base_dn');
