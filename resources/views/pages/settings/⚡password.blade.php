@@ -16,11 +16,13 @@ new #[Title('Password settings')] class extends Component {
 
     public string $password = '';
 
+    /** Only accounts with an LLDAP identity have a password to change here. */
     public function mount(): void
     {
         abort_unless(Auth::user()?->username, 404);
     }
 
+    /** Change the Member's LLDAP password, after checking their current one. */
     public function updatePassword(Lldap $lldap): void
     {
         $username = Auth::user()?->username ?? abort(404);

@@ -9,6 +9,7 @@ use Closure;
 use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Translation\PotentiallyTranslatedString;
+use SensitiveParameter;
 
 class CurrentLldapPassword implements ValidationRule
 {
@@ -23,7 +24,7 @@ class CurrentLldapPassword implements ValidationRule
      *
      * @param  Closure(string, ?string=): PotentiallyTranslatedString  $fail
      */
-    public function validate(string $attribute, mixed $value, Closure $fail): void
+    public function validate(string $attribute, #[SensitiveParameter] mixed $value, Closure $fail): void
     {
         $key = "current-password:{$this->username}";
 
