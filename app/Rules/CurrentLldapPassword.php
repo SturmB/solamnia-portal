@@ -11,6 +11,12 @@ use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Translation\PotentiallyTranslatedString;
 use SensitiveParameter;
 
+/**
+ * Checks a Member's current LLDAP password, throttled per Member across every
+ * form that asks for it. Every check counts, right or wrong, and is counted
+ * before LDAP is asked: hit() increments atomically, so parallel requests
+ * can't all slip past a check-then-count.
+ */
 class CurrentLldapPassword implements ValidationRule
 {
     private const int MAX_ATTEMPTS = 5;
@@ -28,11 +34,11 @@ class CurrentLldapPassword implements ValidationRule
     {
         $key = "current-password:{$this->username}";
 
-        if (RateLimiter::tooManyAttempts($key, self::MAX_ATTEMPTS)) {
+        if (RateLimiter::hit($key, self::LOCKOUT_SECONDS) > self::MAX_ATTEMPTS) {
             $wait = CarbonInterval::seconds(RateLimiter::availableIn($key))
                 ->cascade()
                 ->forHumans(['parts' => 1]);
-            $fail(__('Too many wrong passwords. Please try again in :wait.', ['wait' => $wait]));
+            $fail(__('Too many password attempts. Please try again in :wait.', ['wait' => $wait]));
 
             return;
         }
@@ -47,7 +53,6 @@ class CurrentLldapPassword implements ValidationRule
         }
 
         if (! $isCorrect) {
-            RateLimiter::hit($key, self::LOCKOUT_SECONDS);
             $fail('validation.current_password')->translate();
         }
     }
