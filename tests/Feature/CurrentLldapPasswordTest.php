@@ -38,10 +38,9 @@ it('accepts the current password', function (): void {
     expect($validator->passes())->toBeTrue();
 });
 
-it('locks a member out after five wrong passwords', function (): void {
+it('locks a member out after five password checks, even correct ones', function (): void {
     $this->mock(LdapConnection::class, function ($mock): void {
-        $mock->shouldReceive('bind')->times(5)->andReturnFalse();
-        $mock->shouldReceive('errno')->andReturn(49);
+        $mock->shouldReceive('bind')->times(5)->andReturnTrue();
     });
 
     $validate = fn () => Validator::make(
@@ -53,7 +52,7 @@ it('locks a member out after five wrong passwords', function (): void {
         $validate()->passes();
     }
 
-    expect($validate()->errors()->first('current_password'))->toContain('Too many wrong passwords');
+    expect($validate()->errors()->first('current_password'))->toContain('Too many password attempts');
 });
 
 it('says so when LDAP cannot check the password', function (): void {
