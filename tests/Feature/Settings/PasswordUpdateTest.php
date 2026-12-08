@@ -11,3 +11,9 @@ test("the password page links to Authelia's reset flow", function () {
         ->assertOk()
         ->assertSee('http://auth/reset-password/step1');
 });
+
+test('an account with no LLDAP identity has no password page', function (): void {
+    $this->actingAs(User::factory()->create())
+        ->get(route('password.edit'))
+        ->assertNotFound();
+});

@@ -1,10 +1,14 @@
 <?php
 
+use Illuminate\Support\Facades\Auth;
 use Livewire\Attributes\Title;
 use Livewire\Component;
 
 new #[Title('Password settings')] class extends Component {
-    //
+    public function mount(): void
+    {
+        abort_unless(Auth::user()?->username, 404);
+    }
 };
 ?>
 
