@@ -62,3 +62,39 @@ test('a member changes their LLDAP password', function (): void {
         ->assertSet('current_password', '')
         ->assertSet('password', '');
 });
+
+test('a wrong current password is refused', function (): void {
+    $this->mock(LdapConnection::class, function (MockInterface $mock): void {
+        $mock->shouldReceive('bind')->once()->andReturnFalse();
+        $mock->shouldReceive('errno')->andReturn(49);
+        $mock->shouldNotReceive('exopPasswd');
+    });
+
+    $this->actingAs(User::factory()->sso()->create());
+
+    Livewire::test('pages::settings.password')
+        ->set('current_password', 'incorrect horse battery staple')
+        ->set('password', 'new horse battery staple')
+        ->call('updatePassword')
+        ->assertHasErrors('current_password')
+        ->assertSet('current_password', '')
+        ->assertSet('password', '');
+});
+
+test('a short or breached new password is refused', function (string $password): void {
+    $this->mock(LdapConnection::class, function (MockInterface $mock): void {
+        $mock->shouldReceive('bind')->andReturnTrue();
+        $mock->shouldNotReceive('exopPasswd');
+    });
+
+    $this->actingAs(User::factory()->sso()->create());
+
+    Livewire::test('pages::settings.password')
+        ->set('current_password', 'old horse battery staple')
+        ->set('password', $password)
+        ->call('updatePassword')
+        ->assertHasErrors('password');
+})->with([
+    'under 12 characters' => ['eleven-char'],
+    'breached' => ['password1234'],
+]);
