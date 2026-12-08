@@ -6,6 +6,7 @@ use App\Exceptions\LldapException;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\Client\Response;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Str;
 use SensitiveParameter;
 
 /**
@@ -81,12 +82,13 @@ class Lldap
     /**
      * Whether this is the Member's current password, checked by binding to LDAP
      * as the Member. The password never enters an exception message.
-     * Since LDAP treats an empty password as an anonymous bind and reports success,
-     * we refuse it up front.
+     * An empty password is refused up front, because LDAP treats it
+     * as an anonymous bind and reports success. So is one containing a NUL byte,
+     * which ext-ldap refuses to send and throws on instead.
      */
     public function checkPassword(string $id, #[SensitiveParameter] string $password): bool
     {
-        if ($password === '') {
+        if ($password === '' || Str::contains($password, "\0")) {
             return false;
         }
 
