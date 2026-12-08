@@ -1,6 +1,7 @@
 <?php
 
 use App\Concerns\PasswordValidationRules;
+use App\Exceptions\LldapException;
 use App\Rules\CurrentLldapPassword;
 use App\Services\Lldap;
 use Flux\Flux;
@@ -33,7 +34,14 @@ new #[Title('Password settings')] class extends Component {
             $this->reset('current_password', 'password');
         }
 
-        $lldap->setPassword($username, $validated['password']);
+        try {
+            $lldap->setPassword($username, $validated['password']);
+        } catch (LldapException $e) {
+            report($e);
+            $this->addError('password', __("We couldn't change your password just now. Please try again in a few minutes."));
+
+            return;
+        }
 
         Flux::toast(variant: 'success', text: __('Password changed.'));
     }
