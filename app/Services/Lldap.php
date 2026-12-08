@@ -6,6 +6,7 @@ use App\Exceptions\LldapException;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\Client\Response;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Str;
 use SensitiveParameter;
 
 /**
@@ -18,6 +19,9 @@ use SensitiveParameter;
 class Lldap
 {
     public const string MEMBERS_GROUP = 'members';
+
+    /** LDAP result code 49: the DN exists but the password is wrong. */
+    private const int INVALID_CREDENTIALS = 49;
 
     /**
      * @return array{id: string, email: string}|null
@@ -73,6 +77,32 @@ class Lldap
         if (! $ldap->exopPasswd($this->dn($id), $password)) {
             throw new LldapException("LLDAP could not set the password for '{$id}': {$ldap->error()}");
         }
+    }
+
+    /**
+     * Whether this is the Member's current password, checked by binding to LDAP
+     * as the Member. The password never enters an exception message.
+     * An empty password is refused up front, because LDAP treats it
+     * as an anonymous bind and reports success. So is one containing a NUL byte,
+     * which ext-ldap refuses to send and throws on instead.
+     */
+    public function checkPassword(string $id, #[SensitiveParameter] string $password): bool
+    {
+        if ($password === '' || Str::contains($password, "\0")) {
+            return false;
+        }
+
+        $ldap = app(LdapConnection::class);
+
+        if ($ldap->bind($this->dn($id), $password)) {
+            return true;
+        }
+
+        if ($ldap->errno() === self::INVALID_CREDENTIALS) {
+            return false;
+        }
+
+        throw new LldapException("LLDAP could not check the password for '{$id}': {$ldap->error()}");
     }
 
     private function dn(string $id): string

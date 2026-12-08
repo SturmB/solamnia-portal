@@ -67,3 +67,50 @@ it('raises LldapException when the LDAP URL is not configured', function (): voi
     expect(fn () => app(Lldap::class)->setPassword('brightblade', 'correct horse battery'))
         ->toThrow(LldapException::class, 'LLDAP_LDAP_URL is not set.');
 });
+
+it("confirms a member's password by binding as that member", function (): void {
+    $this->mock(LdapConnection::class, function ($mock): void {
+        $mock->shouldReceive('bind')
+            ->once()
+            ->with('uid=brightblade,ou=people,dc=solamnia,dc=tv', 'correct horse battery')
+            ->andReturnTrue();
+    });
+
+    expect(app(Lldap::class)->checkPassword('brightblade', 'correct horse battery'))->toBeTrue();
+});
+
+it('refuses a wrong password', function (): void {
+    $this->mock(LdapConnection::class, function ($mock): void {
+        $mock->shouldReceive('bind')->andReturnFalse();
+        $mock->shouldReceive('errno')->andReturn(49);
+    });
+
+    expect(app(Lldap::class)->checkPassword('brightblade', 'incorrect horse battery'))->toBeFalse();
+});
+
+it('refuses an empty password without asking LDAP', function (string $password): void {
+    $this->mock(LdapConnection::class, function ($mock): void {
+        $mock->shouldNotReceive('bind');
+    });
+
+    expect(app(Lldap::class)->checkPassword('brightblade', $password))->toBeFalse();
+})->with([
+    'empty' => [''],
+    'containing a NUL byte' => ["correct\0horse"],
+]);
+
+it('raises LldapException without the password when LDAP itself fails', function (): void {
+    $this->mock(LdapConnection::class, function ($mock): void {
+        $mock->shouldReceive('bind')->andReturnFalse();
+        $mock->shouldReceive('errno')->andReturn(-1);
+        $mock->shouldReceive('error')->andReturn("Can't contact LDAP server");
+    });
+
+    expect(fn () => app(Lldap::class)->checkPassword('brightblade', 'correct horse battery'))
+        ->toThrow(function (LldapException $e): void {
+            expect($e->getMessage())
+                ->toContain("Can't contact LDAP server")
+                ->toContain('could not check the password')
+                ->not->toContain('correct horse battery');
+        });
+});
