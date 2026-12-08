@@ -1,7 +1,9 @@
 <?php
 
+use App\Exceptions\LldapException;
 use App\Models\User;
 use App\Services\LdapConnection;
+use Illuminate\Support\Facades\Exceptions;
 use Illuminate\Support\Facades\Http;
 use Livewire\Livewire;
 use Mockery\MockInterface;
@@ -98,3 +100,22 @@ test('a short or breached new password is refused', function (string $password):
     'under 12 characters' => ['eleven-char'],
     'breached' => ['password1234'],
 ]);
+
+test('the member sees an error when LLDAP refuses the new password', function (): void {
+    Exceptions::fake();
+    $this->mock(LdapConnection::class, function (MockInterface $mock): void {
+        $mock->shouldReceive('bind')->andReturnTrue();
+        $mock->shouldReceive('exopPasswd')->andReturnFalse();
+        $mock->shouldReceive('error')->andReturn('Insufficient access');
+    });
+
+    $this->actingAs(User::factory()->sso()->create());
+
+    Livewire::test('pages::settings.password')
+        ->set('current_password', 'old horse battery staple')
+        ->set('password', 'new horse battery staple')
+        ->call('updatePassword')
+        ->assertHasErrors('password');
+
+    Exceptions::assertReported(LldapException::class);
+});
