@@ -93,6 +93,7 @@ class InviteAcceptController extends Controller
             return view('invite.invalid');
         }
 
+        /** @var User|null $member */
         $member = rescue(
             fn () => User::where('email', $invite->email)->firstOr(fn () => User::forceCreate([
                 'name' => $name,
