@@ -67,4 +67,13 @@ class User extends Authenticatable implements FilamentUser, PasskeyUser
     {
         return $this->password !== null;
     }
+
+    /**
+     * Whether this account has an LLDAP identity to manage from Settings.
+     * Every Member does; the break-glass Admin may not.
+     */
+    public function hasLldapIdentity(): bool
+    {
+        return $this->username !== null;
+    }
 }

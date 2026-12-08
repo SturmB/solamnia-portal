@@ -2,7 +2,7 @@
     <div class="md:w-55 me-10 w-full pb-4">
         <flux:navlist aria-label="{{ __('Settings') }}">
             <flux:navlist.item :href="route('profile.edit')" wire:navigate>{{ __('Profile') }}</flux:navlist.item>
-            @if (auth()->user()?->username)
+            @if (auth()->user()?->hasLldapIdentity())
                 <flux:navlist.item :href="route('password.edit')" wire:navigate>{{ __('Password') }}</flux:navlist.item>
             @endif
             @if (auth()->user()?->hasLocalPassword())
