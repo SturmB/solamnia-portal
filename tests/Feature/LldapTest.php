@@ -88,13 +88,16 @@ it('refuses a wrong password', function (): void {
     expect(app(Lldap::class)->checkPassword('brightblade', 'incorrect horse battery'))->toBeFalse();
 });
 
-it('refuses an empty password without asking LDAP', function (): void {
+it('refuses an empty password without asking LDAP', function (string $password): void {
     $this->mock(LdapConnection::class, function ($mock): void {
         $mock->shouldNotReceive('bind');
     });
 
-    expect(app(Lldap::class)->checkPassword('brightblade', ''))->toBeFalse();
-});
+    expect(app(Lldap::class)->checkPassword('brightblade', $password))->toBeFalse();
+})->with([
+    'empty' => [''],
+    'containing a NUL byte' => ["correct\0horse"],
+]);
 
 it('raises LldapException without the password when LDAP itself fails', function (): void {
     $this->mock(LdapConnection::class, function ($mock): void {
