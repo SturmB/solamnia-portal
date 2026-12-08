@@ -27,4 +27,14 @@ trait PasswordValidationRules
     {
         return ['required', 'string', 'current_password'];
     }
+
+    /**
+     * Get the validation rules used to validate member passwords.
+     *
+     * @return array<int, Rule|ValidationRule|array<mixed>|string>
+     */
+    protected function memberPasswordRules(): array
+    {
+        return ['required', 'string', Password::min(12)->uncompromised()];
+    }
 }
