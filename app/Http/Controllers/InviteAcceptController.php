@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Concerns\PasswordValidationRules;
 use App\Contracts\MediaServer;
 use App\Enums\InviteStatus;
 use App\Exceptions\LldapException;
@@ -15,13 +16,14 @@ use App\Services\Pushover;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Str;
-use Illuminate\Validation\Rules\Password;
 use Illuminate\Validation\ValidationException;
 use Illuminate\View\View;
 use Throwable;
 
 class InviteAcceptController extends Controller
 {
+    use PasswordValidationRules;
+
     public function __construct(private readonly Pushover $pushover) {}
 
     public function __invoke(Request $request, string $token, Lldap $lldap, MediaServer $mediaServer): View|RedirectResponse
@@ -44,11 +46,7 @@ class InviteAcceptController extends Controller
                 'string',
                 'max:255',
             ],
-            'password' => [
-                'required',
-                'string',
-                Password::min(12)->uncompromised(),
-            ],
+            'password' => $this->memberPasswordRules(),
         ], [
             'username.regex' => 'The username must start with a lowercase letter and contain only lowercase letters, numbers, dots, underscores, or hyphens.',
         ]);

@@ -25,7 +25,7 @@ beforeEach(function (): void {
     ]);
 });
 
-test("the password page links to Authelia's reset flow", function () {
+test("the password page links to Authelia's reset flow", function (): void {
     config(['services.authelia.base_url' => 'http://auth']);
     $member = User::factory()->sso()->create();
 
