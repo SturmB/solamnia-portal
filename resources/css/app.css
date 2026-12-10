@@ -64,7 +64,8 @@
     --color-zinc-900: #171717;
     --color-zinc-950: #0a0a0a;
 
-    /* Flux accent → Aurora Violet (Solamnia is dark-only; no light/dark flip) */
+    /* Flux accent → Aurora Violet. Flux re-sets these under .dark (every layout),
+       so the @layer theme block below repeats them; keep both in sync. */
     --color-accent: var(--color-violet); /* primary fills, active states */
     --color-accent-content: var(
         --color-violet-text
@@ -96,6 +97,14 @@
     /* Lit edges — 1px panel borders (green/rose live ONLY in the shader) */
     --color-edge: oklch(0.42 0.05 290 / 0.35);
     --color-edge-top: oklch(0.7 0.06 290 / 0.28);
+}
+
+@layer theme {
+    .dark {
+        --color-accent: var(--color-violet);
+        --color-accent-content: var(--color-violet-text);
+        --color-accent-foreground: var(--color-night-deep);
+    }
 }
 
 @layer base {
