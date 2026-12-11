@@ -18,7 +18,7 @@
     @vite(['resources/css/app.css'])
 </head>
 
-<body class="bg-night text-ink min-h-svh font-sans">
+<body class="bg-night text-ink flex min-h-svh flex-col font-sans">
     <div class="velvet-poster" aria-hidden="true"></div>
     <video class="velvet-video" aria-hidden="true" autoplay muted loop playsinline
         poster="{{ asset('media/velvet-hero.webp') }}">
@@ -26,7 +26,7 @@
     </video>
     <div class="velvet-scrim" aria-hidden="true"></div>
 
-    <main class="flex min-h-svh flex-col items-center justify-center px-6 py-16">
+    <main class="flex flex-1 flex-col items-center justify-center px-6 py-16">
         <div class="flex w-full max-w-md flex-col items-center gap-8">
             <a href="{{ route('home') }}" class="flex flex-col items-center gap-4">
                 <img src="{{ asset('images/solamnia-emblem.svg') }}" alt="" width="56" height="56"
@@ -46,6 +46,8 @@
             </section>
         </div>
     </main>
+
+    <x-site-footer />
 
     <script>
         /* Data-saver: don't stream 3 MB of drapes — hold the poster. */

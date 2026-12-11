@@ -67,6 +67,8 @@
 
     {{ $slot }}
 
+    <x-site-footer />
+
     @persist('toast')
         <flux:toast.group>
             <flux:toast />

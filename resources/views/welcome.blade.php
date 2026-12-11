@@ -60,7 +60,7 @@
 
 {{-- Brand surface, designed dark: tokens directly, no dark: variants. --}}
 
-<body class="bg-night text-ink min-h-svh font-sans">
+<body class="bg-night text-ink flex min-h-svh flex-col font-sans">
     <div class="velvet-poster" aria-hidden="true"></div>
     <video class="velvet-video" aria-hidden="true" autoplay muted loop playsinline
         poster="{{ asset('media/velvet-hero.webp') }}">
@@ -69,7 +69,7 @@
     <div class="velvet-scrim" aria-hidden="true"></div>
     <div id="beam" aria-hidden="true"></div>
 
-    <main class="relative flex min-h-svh flex-col items-center justify-center px-6 py-16 text-center">
+    <main class="relative flex flex-1 flex-col items-center justify-center px-6 py-16 text-center">
         <div class="hero-scrim flex flex-col items-center gap-6">
             <img src="{{ asset('images/solamnia-emblem.svg') }}" alt="" width="74" height="74"
                 class="size-16 sm:size-[74px]">
@@ -109,6 +109,8 @@
             </div>
         </div>
     </main>
+
+    <x-site-footer />
 
     <script>
         /* Data-saver: don't stream 3 MB of drapes — hold the poster. */
