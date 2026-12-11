@@ -10,7 +10,6 @@ Route::middleware(['auth'])->group(function (): void {
 });
 
 Route::middleware(['auth', 'verified'])->group(function (): void {
-    Route::livewire('settings/appearance', 'pages::settings.appearance')->name('appearance.edit');
     Route::livewire('settings/password', 'pages::settings.password')->name('password.edit');
 
     Route::livewire('settings/security', 'pages::settings.security')
