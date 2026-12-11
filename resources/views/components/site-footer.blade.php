@@ -8,7 +8,7 @@
         <div class="flex items-center gap-3">
             <span class="text-muted text-sm max-sm:hidden">Having trouble connecting?</span>
             <a href="https://status.solamnia.tv/"
-                class="text-violet-text border-edge-top hover:bg-violet/10 inline-flex min-h-11 items-center gap-1 rounded-lg border px-4 text-[0.95rem] font-medium transition">
+                class="text-violet-text border-edge-top hover:bg-violet/10 inline-flex min-h-11 items-center gap-1 rounded-lg border px-4 text-[0.95rem] font-medium transition motion-reduce:transition-none">
                 Service status <span aria-hidden="true">↗</span>
             </a>
         </div>
