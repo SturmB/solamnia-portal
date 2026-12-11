@@ -53,6 +53,10 @@ observed outages and available when the portal is down. Link to
 `https://status.solamnia.tv` using the prominent **Service status ↗** footer
 action (#102), separate from private Service access.
 
+`status.solamnia.tv` is a Cloudflare redirect, not the page itself. If
+Cloudflare or the `solamnia.tv` zone is what's broken, go straight to
+UptimeRobot: <https://stats.uptimerobot.com/LX03s1AllN>.
+
 ## Original decision
 
 The portal runs **on the Solamnia homelab** (a Dockge stack behind the existing
