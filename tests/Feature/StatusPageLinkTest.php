@@ -10,6 +10,7 @@ it('links visitors to the Status page from public pages', function (string $url)
 })->with([
     'landing' => fn (): string => route('home'),
     'invite' => fn (): string => route('invites.show', Str::random(64)),
+    'login' => fn (): string => route('login'),
 ]);
 
 it('links Members to the Status page from signed-in pages', function (string $routeName): void {
@@ -17,4 +18,4 @@ it('links Members to the Status page from signed-in pages', function (string $ro
         ->get(route($routeName))
         ->assertOk()
         ->assertSee('href="https://status.solamnia.tv/"', false);
-})->with(['dashboard', 'kb.index']);
+})->with(['dashboard', 'kb.index', 'password.confirm']);
