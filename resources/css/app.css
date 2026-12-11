@@ -108,6 +108,10 @@
 }
 
 @layer base {
+    /* Dark-only portal: native scrollbars and form controls render dark too. */
+    :root {
+        color-scheme: dark;
+    }
     *,
     ::after,
     ::before,
