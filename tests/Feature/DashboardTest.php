@@ -251,3 +251,31 @@ it('reads Status unknown for a Service without a monitor or heartbeat', function
 
     expect(substr_count($response->content(), 'Status unknown'))->toBe(3);
 });
+
+it('ignores Uptime Kuma monitors outside the Service config', function (): void {
+    config([
+        'services.uptimekuma.url' => 'http://kuma.test',
+        'portal.services' => [
+            ['name' => 'Plex', 'description' => 'Watch movies and shows', 'url' => 'https://app.plex.tv', 'monitor' => 1],
+        ],
+    ]);
+
+    Http::fake([
+        'kuma.test/api/status-page/heartbeat/solamnia' => Http::response([
+            'heartbeatList' => [
+                1 => [['status' => 1, 'time' => '2026-12-12 21:32:14.364', 'msg' => '', 'ping' => 4]],
+                15 => [['status' => 0, 'time' => '2026-12-12 21:32:46.470', 'msg' => 'Request timeout', 'pint' => null]],
+            ],
+            'uptimeList' => ['1_24' => 1, '15_24' => 0.98],
+        ]),
+    ]);
+
+    $response = actingAs(User::factory()->sso()->create())
+        ->get(route('dashboard'))
+        ->assertOk();
+
+    expect($response->content())
+        ->toMatch('/\bUp\b/')
+        ->not->toMatch('/\bDown\b/')
+        ->not->toContain('Request timeout');
+});
