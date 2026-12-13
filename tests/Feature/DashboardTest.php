@@ -186,7 +186,7 @@ it('shows each Uptime Kuma state as text', function (int $kumaStatus, string $la
     ]);
 
     Http::fake([
-        'kuma.test/api/status-page/heartbeat/solamna' => Http::response([
+        'kuma.test/api/status-page/heartbeat/solamnia' => Http::response([
             'heartbeatList' => [
                 1 => [['status' => $kumaStatus, 'time' => '2026-12-12 21:32:14.364', 'msg' => '', 'ping' => 4]],
             ],
