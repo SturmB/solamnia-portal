@@ -176,3 +176,31 @@ it('does not make a Kuma call when the Kuma URL is not configured', function ():
         ->assertOk()
         ->assertSee('Status unknown');
 });
+
+it('shows each Uptime Kuma state as text', function (int $kumaStatus, string $label): void {
+    config([
+        'services.uptimekuma.url' => 'http://kuma.test',
+        'portal.services' => [
+            ['name' => 'Plex', 'description' => 'Watch movies and shows', 'url' => 'https://app.plex.tv', 'monitor' => 1],
+        ],
+    ]);
+
+    Http::fake([
+        'kuma.test/api/status-page/heartbeat/solamna' => Http::response([
+            'heartbeatList' => [
+                1 => [['status' => $kumaStatus, 'time' => '2026-12-12 21:32:14.364', 'msg' => '', 'ping' => 4]],
+            ],
+            'uptimeList' => ['1_24' => 1],
+        ]),
+    ]);
+
+    $response = actingAs(User::factory()->sso()->create())
+        ->get(route('dashboard'))
+        ->assertOk();
+
+    expect($response->content())->toMatch('/\b'.$label.'\b/');
+})->with([
+    'down' => [0, 'Down'],
+    'pending' => [2, 'Having trouble'],
+    'maintenance' => [3, 'Maintenance'],
+]);
