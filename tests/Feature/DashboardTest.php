@@ -167,3 +167,12 @@ it('shows an up Service as Up', function (): void {
 
     expect($response->content())->toMatch('/\bUp\b/');
 });
+
+it('does not make a Kuma call when the Kuma URL is not configured', function (): void {
+    config(['services.uptimekuma.url' => null]);
+
+    actingAs(User::factory()->sso()->create())
+        ->get(route('dashboard'))
+        ->assertOk()
+        ->assertSee('Status unknown');
+});
