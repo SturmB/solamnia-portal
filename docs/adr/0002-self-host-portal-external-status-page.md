@@ -57,6 +57,28 @@ action (#102), separate from private Service access.
 Cloudflare or the `solamnia.tv` zone is what's broken, go straight to
 UptimeRobot: <https://stats.uptimerobot.com/LX03s1AllN>.
 
+## Amendment (2026-12-12): history fallback taken
+
+The feasibility check the 2026-11-11 amendment requires (#115) found no
+hourly history reachable within these boundaries, so the hub ships **current
+state only** and omits the strip.
+
+- **Checked.** Uptime Kuma 2.5.13, read from the portal container at
+  `http://uptime-kuma:3001` (about 20 KB, about 30 ms). The no-key status-page
+  heartbeat endpoint is hard-capped at the last 100 heartbeats per monitor,
+  which covers about 1.7 h for 60 s monitors and at most about 8 h for 300 s
+  ones; never 24 h.
+- **Where hourly data lives.** Kuma keeps about 30 days of per-hour up/down
+  counts, but exposes them only on its logged-in socket.io API (one admin
+  account, no roles) or in its SQLite database. Kuma's API keys unlock
+  `/metrics` alone, which reports current state only. Handing the
+  internet-facing portal Kuma's admin login, or mounting Kuma's database into
+  it, each needs its own decision; neither is taken here.
+- **Current state.** The latest heartbeat of each configured monitor maps to
+  **Up**, **Down**, **Having trouble** (Kuma's *pending*: a failed check
+  still being retried), **Maintenance** (e.g. the nightly update window), or
+  **Status unknown** (no monitor, no heartbeat, or Kuma unreachable).
+
 ## Original decision
 
 The portal runs **on the Solamnia homelab** (a Dockge stack behind the existing
