@@ -20,4 +20,15 @@ enum ServiceStatus
             self::Unknown => __('Status unknown'),
         };
     }
+
+    public function icon(): string
+    {
+        return match ($this) {
+            self::Up => 'check-circle',
+            self::Down => 'x-circle',
+            self::HavingTrouble => 'exclamation-triangle',
+            self::Maintenance => 'moon',
+            self::Unknown => 'question-mark-circle',
+        };
+    }
 }

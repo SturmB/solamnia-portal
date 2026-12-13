@@ -23,11 +23,16 @@
                 @foreach ($services as $service)
                     <li
                         class="grid grid-cols-[1fr_auto] items-center gap-x-6 gap-y-1 px-6 py-4 min-[720px]:grid-cols-[10rem_1fr_auto]">
-                        <h2 class="font-display text-ink text-lg font-semibold">{{ $service['name'] }}</h2>
+                        <h2 class="font-display text-ink text-lg font-semibold min-[720px]:row-span-2">
+                            {{ $service['name'] }}</h2>
                         <p class="text-muted col-span-2 min-[720px]:col-span-1">{{ $service['description'] }}</p>
-                        <p class="text-ink">{{ $service['status']->label() }}</p>
+                        <p
+                            class="text-ink col-span-2 flex items-center gap-1.5 text-sm min-[720px]:col-span-1 min-[720px]:col-start-2">
+                            <flux:icon :icon="$service['status']->icon()" variant="micro" />
+                            {{ $service['status']->label() }}
+                        </p>
                         <a href="{{ $service['url'] }}" aria-label="Open {{ $service['name'] }}"
-                            class="text-violet-text hover:bg-violet/10 focus-visible:outline-violet-text col-start-2 row-start-1 inline-flex min-h-11 items-center justify-self-end rounded-full px-4 font-semibold transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 motion-reduce:transition-none min-[720px]:col-start-3">
+                            class="text-violet-text hover:bg-violet/10 focus-visible:outline-violet-text col-start-2 row-start-1 inline-flex min-h-11 items-center justify-self-end rounded-full px-4 font-semibold transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 motion-reduce:transition-none min-[720px]:col-start-3 min-[720px]:row-end-3">
                             Open →
                         </a>
                     </li>
