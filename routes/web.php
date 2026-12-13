@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\CampaignViewController;
+use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\DismissNotificationController;
 use App\Http\Controllers\InviteAcceptController;
 use App\Http\Controllers\InviteShowController;
@@ -32,7 +33,7 @@ Route::get('auth/callback', SsoCallbackController::class)
     ->name('auth.callback');
 
 Route::middleware(['auth', 'verified'])->group(function (): void {
-    Route::view('dashboard', 'dashboard')->name('dashboard');
+    Route::get('dashboard', DashboardController::class)->name('dashboard');
     Route::post('notifications/{id}/dismiss', DismissNotificationController::class)->name('notifications.dismiss');
     Route::livewire('kb', 'pages::kb.index')->name('kb.index');
     Route::livewire('kb/{article:slug}', 'pages::kb.show')->name('kb.show');
