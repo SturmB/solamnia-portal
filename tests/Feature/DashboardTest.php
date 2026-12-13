@@ -225,3 +225,29 @@ it('reads Status unknown on every row when Kuma fails', function (mixed $kumaRes
     'unreachable' => [fn () => Http::failedConnection()],
     'server error' => [fn () => Http::response('Internal Server Error', 500)],
 ]);
+
+it('reads Status unknown for a Service without a monitor or heartbeat', function (): void {
+    config([
+        'services.uptimekuma.url' => 'http://kuma.test',
+        'portal.services' => [
+            ['name' => 'Plex', 'description' => 'Watch movies and shows', 'url' => 'https://app.plex.tv'],
+            ['name' => 'Requests', 'description' => 'Request a movie or show', 'url' => 'https://requests.example.test', 'monitor' => 34],
+            ['name' => 'E-books', 'description' => 'Find your next read', 'url' => 'https://books.example.test', 'monitor' => 35],
+        ],
+    ]);
+
+    Http::fake([
+        'kuma.test/api/status-page/heartbeat/solamnia' => Http::response([
+            'heartbeatList' => [
+                35 => [],
+            ],
+            'uptimeList' => [],
+        ]),
+    ]);
+
+    $response = actingAs(User::factory()->sso()->create())
+        ->get(route('dashboard'))
+        ->assertOk();
+
+    expect(substr_count($response->content(), 'Status unknown'))->toBe(3);
+});
