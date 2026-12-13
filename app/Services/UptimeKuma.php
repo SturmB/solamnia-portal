@@ -27,7 +27,7 @@ class UptimeKuma
         }
 
         return $response->collect('heartbeatList')
-            ->map(fn (array $heartbeats): ServiceStatus => match (array_last($heartbeats)['status']) {
+            ->map(fn (array $heartbeats): ServiceStatus => match (array_last($heartbeats)['status'] ?? null) {
                 0 => ServiceStatus::Down,
                 1 => ServiceStatus::Up,
                 2 => ServiceStatus::HavingTrouble,
