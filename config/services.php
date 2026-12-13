@@ -62,4 +62,10 @@ return [
         'client_secret' => env('AUTHELIA_CLIENT_SECRET'),
         'redirect' => env('AUTHELIA_REDIRECT_URI', '/auth/callback'),
     ],
+
+    'kuma' => [
+        'url' => env('KUMA_URL'),
+        'status_page' => env('KUMA_STATUS_PAGE', 'solamnia'),
+        'timeout' => 2,
+    ],
 ];
