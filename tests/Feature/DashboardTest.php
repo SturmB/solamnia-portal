@@ -2,6 +2,13 @@
 
 use App\Models\User;
 use App\Notifications\MediaServerInviteComing;
+use Illuminate\Support\Facades\Http;
+
+use function Pest\Laravel\actingAs;
+
+beforeEach(function (): void {
+    Http::preventStrayRequests();
+});
 
 test('guests are redirected to the login page', function (): void {
     $response = $this->get(route('dashboard'));
@@ -132,4 +139,31 @@ it('lists the shipped Services in prominence order', function (): void {
             'Find something good to cook',
         ])
         ->assertSee('href="https://app.plex.tv"', escape: false);
+});
+
+it('shows an up Service as Up', function (): void {
+    config([
+        'services.kuma.url' => 'http://kuma.test',
+        'portal.services' => [
+            ['name' => 'Plex', 'description' => 'Watch movies and shows', 'url' => 'https://app.plex.tv', 'monitor' => 1],
+        ],
+    ]);
+
+    Http::fake([
+        'kuma.test/api/status-page/heartbeat/solamnia' => Http::response([
+            'heartbeatList' => [
+                1 => [
+                    ['status' => 0, 'time' => '2026-12-12 21:22:14.364', 'msg' => '', 'ping' => 4],
+                    ['status' => 1, 'time' => '2026-12-12 21:32:14.364', 'msg' => '', 'ping' => 4],
+                ],
+            ],
+            'uptimeList' => ['1_24' => 1],
+        ]),
+    ]);
+
+    $response = actingAs(User::factory()->sso()->create())
+        ->get(route('dashboard'))
+        ->assertOk();
+
+    expect($response->content())->toMatch('/\bUp\b/');
 });
