@@ -204,3 +204,24 @@ it('shows each Uptime Kuma state as text', function (int $kumaStatus, string $la
     'pending' => [2, 'Having trouble'],
     'maintenance' => [3, 'Maintenance'],
 ]);
+
+it('reads Status unknown on every row when Kuma fails', function (mixed $kumaResponse): void {
+    config([
+        'services.uptimekuma.url' => 'http://kuma.test',
+        'portal.services' => [
+            ['name' => 'Plex', 'description' => 'Watch movies and shows', 'url' => 'https://app.plex.tv', 'monitor' => 1],
+            ['name' => 'Requests', 'description' => 'Request a movie or show', 'url' => 'https://requests.example.test', 'monitor' => 34],
+        ],
+    ]);
+
+    Http::fake(['kuma.test/*' => $kumaResponse]);
+
+    $response = actingAs(User::factory()->sso()->create())
+        ->get(route('dashboard'))
+        ->assertOk();
+
+    expect(substr_count($response->content(), 'Status unknown'))->toBe(2);
+})->with([
+    'unreachable' => [fn () => Http::failedConnection()],
+    'server error' => [fn () => Http::response('Internal Server Error', 500)],
+]);
