@@ -14,6 +14,10 @@ class UptimeKuma
      */
     public function currentStatuses(): array
     {
+        if (blank(config('services.uptimekuma.url'))) {
+            return [];
+        }
+
         $response = Http::timeout(config()->integer('services.uptimekuma.timeout'))
             ->get(config()->string('services.uptimekuma.url').'/api/status-page/heartbeat/'.config()->string('services.uptimekuma.status_page'));
 
