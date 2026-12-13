@@ -367,6 +367,10 @@ Open usable even when a service is down or monitoring is unavailable.
   alone does not guarantee a full day. If reliable hourly history is not
   available at reasonable cost, omit the strip and show current state only.
   If Kuma fails, show **Status unknown** rather than fabricated history.
+- **Outcome (2026-12-12):** the fallback was taken; the installed Kuma
+  exposes no 24-hour history without credentials (ADR-0002). The hub shows
+  current state only: **Up**, **Down**, **Having trouble**, **☾ Maintenance**,
+  or **Status unknown**.
 
 This approved design supersedes the earlier **live state only, no history**
 direction. #99/#115 and ADR-0002's 2026-11-11 amendment record the hourly

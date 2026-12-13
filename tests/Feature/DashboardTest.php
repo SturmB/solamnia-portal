@@ -2,6 +2,13 @@
 
 use App\Models\User;
 use App\Notifications\MediaServerInviteComing;
+use Illuminate\Support\Facades\Http;
+
+use function Pest\Laravel\actingAs;
+
+beforeEach(function (): void {
+    Http::preventStrayRequests();
+});
 
 test('guests are redirected to the login page', function (): void {
     $response = $this->get(route('dashboard'));
@@ -132,4 +139,143 @@ it('lists the shipped Services in prominence order', function (): void {
             'Find something good to cook',
         ])
         ->assertSee('href="https://app.plex.tv"', escape: false);
+});
+
+it('shows an up Service as Up', function (): void {
+    config([
+        'services.uptimekuma.url' => 'http://kuma.test',
+        'portal.services' => [
+            ['name' => 'Plex', 'description' => 'Watch movies and shows', 'url' => 'https://app.plex.tv', 'monitor' => 1],
+        ],
+    ]);
+
+    Http::fake([
+        'kuma.test/api/status-page/heartbeat/solamnia' => Http::response([
+            'heartbeatList' => [
+                1 => [
+                    ['status' => 0, 'time' => '2026-12-12 21:22:14.364', 'msg' => '', 'ping' => 4],
+                    ['status' => 1, 'time' => '2026-12-12 21:32:14.364', 'msg' => '', 'ping' => 4],
+                ],
+            ],
+            'uptimeList' => ['1_24' => 1],
+        ]),
+    ]);
+
+    $response = actingAs(User::factory()->sso()->create())
+        ->get(route('dashboard'))
+        ->assertOk();
+
+    expect($response->content())->toMatch('/\bUp\b/');
+});
+
+it('does not make a Kuma call when the Kuma URL is not configured', function (): void {
+    config(['services.uptimekuma.url' => null]);
+
+    actingAs(User::factory()->sso()->create())
+        ->get(route('dashboard'))
+        ->assertOk()
+        ->assertSee('Status unknown');
+});
+
+it('shows each Uptime Kuma state as text', function (int $kumaStatus, string $label): void {
+    config([
+        'services.uptimekuma.url' => 'http://kuma.test',
+        'portal.services' => [
+            ['name' => 'Plex', 'description' => 'Watch movies and shows', 'url' => 'https://app.plex.tv', 'monitor' => 1],
+        ],
+    ]);
+
+    Http::fake([
+        'kuma.test/api/status-page/heartbeat/solamnia' => Http::response([
+            'heartbeatList' => [
+                1 => [['status' => $kumaStatus, 'time' => '2026-12-12 21:32:14.364', 'msg' => '', 'ping' => 4]],
+            ],
+            'uptimeList' => ['1_24' => 1],
+        ]),
+    ]);
+
+    $response = actingAs(User::factory()->sso()->create())
+        ->get(route('dashboard'))
+        ->assertOk();
+
+    expect($response->content())->toMatch('/\b'.$label.'\b/');
+})->with([
+    'down' => [0, 'Down'],
+    'pending' => [2, 'Having trouble'],
+    'maintenance' => [3, 'Maintenance'],
+]);
+
+it('reads Status unknown on every row when Kuma fails', function (mixed $kumaResponse): void {
+    config([
+        'services.uptimekuma.url' => 'http://kuma.test',
+        'portal.services' => [
+            ['name' => 'Plex', 'description' => 'Watch movies and shows', 'url' => 'https://app.plex.tv', 'monitor' => 1],
+            ['name' => 'Requests', 'description' => 'Request a movie or show', 'url' => 'https://requests.example.test', 'monitor' => 34],
+        ],
+    ]);
+
+    Http::fake(['kuma.test/*' => $kumaResponse]);
+
+    $response = actingAs(User::factory()->sso()->create())
+        ->get(route('dashboard'))
+        ->assertOk();
+
+    expect(substr_count($response->content(), 'Status unknown'))->toBe(2);
+})->with([
+    'unreachable' => [fn () => Http::failedConnection()],
+    'server error' => [fn () => Http::response('Internal Server Error', 500)],
+]);
+
+it('reads Status unknown for a Service without a monitor or heartbeat', function (): void {
+    config([
+        'services.uptimekuma.url' => 'http://kuma.test',
+        'portal.services' => [
+            ['name' => 'Plex', 'description' => 'Watch movies and shows', 'url' => 'https://app.plex.tv'],
+            ['name' => 'Requests', 'description' => 'Request a movie or show', 'url' => 'https://requests.example.test', 'monitor' => 34],
+            ['name' => 'E-books', 'description' => 'Find your next read', 'url' => 'https://books.example.test', 'monitor' => 35],
+        ],
+    ]);
+
+    Http::fake([
+        'kuma.test/api/status-page/heartbeat/solamnia' => Http::response([
+            'heartbeatList' => [
+                35 => [],
+            ],
+            'uptimeList' => [],
+        ]),
+    ]);
+
+    $response = actingAs(User::factory()->sso()->create())
+        ->get(route('dashboard'))
+        ->assertOk();
+
+    expect(substr_count($response->content(), 'Status unknown'))->toBe(3);
+});
+
+it('ignores Uptime Kuma monitors outside the Service config', function (): void {
+    config([
+        'services.uptimekuma.url' => 'http://kuma.test',
+        'portal.services' => [
+            ['name' => 'Plex', 'description' => 'Watch movies and shows', 'url' => 'https://app.plex.tv', 'monitor' => 1],
+        ],
+    ]);
+
+    Http::fake([
+        'kuma.test/api/status-page/heartbeat/solamnia' => Http::response([
+            'heartbeatList' => [
+                1 => [['status' => 1, 'time' => '2026-12-12 21:32:14.364', 'msg' => '', 'ping' => 4]],
+                15 => [['status' => 0, 'time' => '2026-12-12 21:32:46.470', 'msg' => 'Request timeout', 'ping' => null]],
+            ],
+            'uptimeList' => ['1_24' => 1, '15_24' => 0.98],
+        ]),
+    ]);
+
+    $response = actingAs(User::factory()->sso()->create())
+        ->get(route('dashboard'))
+        ->assertOk();
+
+    expect($response->content())
+        ->toMatch('/\bUp\b/')
+        ->not->toMatch('/\bDown\b/')
+        ->not->toContain('Request timeout');
 });
