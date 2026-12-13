@@ -143,7 +143,7 @@ it('lists the shipped Services in prominence order', function (): void {
 
 it('shows an up Service as Up', function (): void {
     config([
-        'services.kuma.url' => 'http://kuma.test',
+        'services.uptimekuma.url' => 'http://kuma.test',
         'portal.services' => [
             ['name' => 'Plex', 'description' => 'Watch movies and shows', 'url' => 'https://app.plex.tv', 'monitor' => 1],
         ],

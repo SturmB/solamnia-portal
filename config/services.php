@@ -63,9 +63,9 @@ return [
         'redirect' => env('AUTHELIA_REDIRECT_URI', '/auth/callback'),
     ],
 
-    'kuma' => [
-        'url' => env('KUMA_URL'),
-        'status_page' => env('KUMA_STATUS_PAGE', 'solamnia'),
+    'uptimekuma' => [
+        'url' => env('UPTIME_KUMA_URL'),
+        'status_page' => env('UPTIME_KUMA_STATUS_PAGE', 'solamnia'),
         'timeout' => 2,
     ],
 ];
