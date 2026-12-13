@@ -10,6 +10,7 @@ class UptimeKuma
 {
     /**
      * The latest state of every monitor on the status page, keyed by monitor id.
+     * Uptime Kuma's status codes: 0 down, 1 up, 2 pending, 3 maintenance.
      *
      * @return array<int, ServiceStatus>
      */

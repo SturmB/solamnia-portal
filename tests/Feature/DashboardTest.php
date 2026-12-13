@@ -264,7 +264,7 @@ it('ignores Uptime Kuma monitors outside the Service config', function (): void 
         'kuma.test/api/status-page/heartbeat/solamnia' => Http::response([
             'heartbeatList' => [
                 1 => [['status' => 1, 'time' => '2026-12-12 21:32:14.364', 'msg' => '', 'ping' => 4]],
-                15 => [['status' => 0, 'time' => '2026-12-12 21:32:46.470', 'msg' => 'Request timeout', 'pint' => null]],
+                15 => [['status' => 0, 'time' => '2026-12-12 21:32:46.470', 'msg' => 'Request timeout', 'ping' => null]],
             ],
             'uptimeList' => ['1_24' => 1, '15_24' => 0.98],
         ]),
