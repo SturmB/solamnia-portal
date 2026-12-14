@@ -38,6 +38,7 @@ Route::middleware(['auth', 'verified'])->group(function (): void {
     Route::livewire('kb', 'pages::kb.index')->name('kb.index');
     Route::livewire('kb/{article:slug}', 'pages::kb.show')->name('kb.show');
     Route::livewire('newsletter', 'pages::newsletter.index')->name('newsletter.index');
+    Route::livewire('newsletter/{campaign}', 'pages::newsletter.show')->name('newsletter.show');
 });
 
 require __DIR__.'/settings.php';
