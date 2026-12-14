@@ -30,3 +30,12 @@ test('members see only sent campaigns, newest first', function (): void {
 
     travelBack();
 });
+
+test('members receive a 404 when opening an unsent campaign', function (Campaign $campaign): void {
+    actingAs(User::factory()->sso()->create())
+        ->get(route('newsletter.show', $campaign))
+        ->assertNotFound();
+})->with([
+    'draft' => fn (): Campaign => Campaign::factory()->create(),
+    'scheduled' => fn (): Campaign => Campaign::factory()->create(['scheduled_at' => now()->addDay()]),
+]);
