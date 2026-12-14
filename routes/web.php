@@ -37,6 +37,7 @@ Route::middleware(['auth', 'verified'])->group(function (): void {
     Route::post('notifications/{id}/dismiss', DismissNotificationController::class)->name('notifications.dismiss');
     Route::livewire('kb', 'pages::kb.index')->name('kb.index');
     Route::livewire('kb/{article:slug}', 'pages::kb.show')->name('kb.show');
+    Route::livewire('newsletter', 'pages::newsletter.index')->name('newsletter.index');
 });
 
 require __DIR__.'/settings.php';
