@@ -1,0 +1,32 @@
+<?php
+
+use App\Models\Campaign;
+use App\Models\User;
+
+use function Pest\Laravel\actingAs;
+use function Pest\Laravel\travelBack;
+use function Pest\Laravel\travelTo;
+
+test('members see only sent campaigns, newest first', function (): void {
+    travelTo('2026-12-14 14:09:00');
+
+    Campaign::factory()->forEachSequence(
+        ['subject' => 'Spring update', 'sent_at' => '2026-04-03'],
+        ['subject' => 'Summer update', 'sent_at' => '2026-07-05'],
+        ['subject' => 'Draft issue'],
+        ['subject' => 'Scheduled issue', 'scheduled_at' => '2027-01-01'],
+    )->create();
+
+    actingAs(User::factory()->sso()->create(['created_at' => '2026-05-01 07:21:33']))
+        ->get(route('newsletter.index'))
+        ->assertOk()
+        ->assertSeeTextInOrder([
+            'Summer update',
+            'July 5, 2026',
+            'Spring update',
+            'April 3, 2026',
+        ])
+        ->assertDontSeeText(['Draft issue', 'Scheduled issue']);
+
+    travelBack();
+});
