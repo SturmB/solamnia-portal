@@ -1,6 +1,7 @@
 <?php
 
 use App\Models\Campaign;
+use App\Models\Subscriber;
 use App\Models\User;
 
 use function Pest\Laravel\actingAs;
@@ -39,3 +40,24 @@ test('members receive a 404 when opening an unsent campaign', function (Campaign
     'draft' => fn (): Campaign => Campaign::factory()->create(),
     'scheduled' => fn (): Campaign => Campaign::factory()->create(['scheduled_at' => now()->addDay()]),
 ]);
+
+test('members can read a sent campaign without subscriber links', function (): void {
+    $member = User::factory()->sso()->create();
+
+    Subscriber::factory()->create([
+        'email' => $member->email,
+    ]);
+
+    $campaign = Campaign::factory()->sent()->create([
+        'subject' => 'Summer update',
+        'body_markdown' => 'Our **new server** is online.',
+    ]);
+
+    actingAs($member)
+        ->get(route('newsletter.show', $campaign))
+        ->assertOk()
+        ->assertSee('Summer update')
+        ->assertSee('new server')
+        ->assertDontSee('/unsubscribe/')
+        ->assertDontSee("/campaigns/{$campaign->id}/view/");
+});
