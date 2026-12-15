@@ -32,6 +32,13 @@ new class extends Component {
                     <img src="{{ $section['src'] }}" alt="{{ $section['alt'] }}">
                 @endif
             @break
+
+            @case('pair')
+                <div class="grid gap-6 md:grid-cols-2">
+                    <div>{!! $section['left'] !!}</div>
+                    <div>{!! $section['right'] !!}</div>
+                </div>
+            @break
         @endswitch
     @endforeach
 </article>
