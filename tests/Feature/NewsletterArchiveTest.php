@@ -3,6 +3,7 @@
 use App\Models\Campaign;
 use App\Models\Subscriber;
 use App\Models\User;
+use Dom\HTMLDocument;
 
 use function Pest\Laravel\actingAs;
 use function Pest\Laravel\travelBack;
@@ -60,4 +61,27 @@ test('members can read a sent campaign without subscriber links', function (): v
         ->assertSeeHtml('<strong>new server</strong>')
         ->assertDontSee('/unsubscribe/')
         ->assertDontSee("/campaigns/{$campaign->id}/view/");
+});
+
+test('archived campaigns preserve images and their links', function (): void {
+    $campaign = Campaign::factory()->sent()->create([
+        'body_markdown' => <<<'MD'
+            ![The new server](/storage/campaigns/server.webp)
+
+            [![Open Plex](/storage/campaigns/plex.webp)](https://app.plex.tv)
+            MD,
+    ]);
+
+    $html = actingAs(User::factory()->sso()->create())
+        ->get(route('newsletter.show', $campaign))
+        ->assertOk()
+        ->getContent();
+
+    $document = HTMLDocument::createFromString($html);
+
+    expect($document->querySelector(
+        'article img[src="/storage/campaigns/server.webp"]')?->getAttribute('alt'))->toBe('The new server');
+
+    expect($document->querySelector(
+        'article a[href="https://app.plex.tv"] img[src="/storage/campaigns/plex.webp"]')?->getAttribute('alt'))->toBe('Open Plex');
 });
