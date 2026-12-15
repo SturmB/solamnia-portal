@@ -176,3 +176,24 @@ test('members can reach the newsletter archive from navigation', function (strin
     'desktop navbar' => '[data-flux-navbar]',
     'mobile drawer' => '[data-flux-sidebar-nav]',
 ]);
+
+test('newsletter navigation indicates the current location', function (Closure $url, ?string $expected): void {
+    $html = actingAs(User::factory()->sso()->create())
+        ->get($url())
+        ->assertOk()
+        ->getContent();
+
+    $document = HTMLDocument::createFromString($html);
+    $archiveUrl = route('newsletter.index');
+
+    foreach (['[data-flux-navbar]', '[data-flux-sidebar-nav]'] as $selector) {
+        $link = $document->querySelector("{$selector} a[href=\"{$archiveUrl}\"]");
+
+        expect($link?->hasAttribute('data-current'))->toBe($expected !== null);
+        expect($link?->getAttribute('aria-current'))->toBe($expected);
+    }
+})->with([
+    'on the dashboard' => [fn (): string => route('dashboard'), null],
+    'on the archive' => [fn (): string => route('newsletter.index'), 'page'],
+    'on a campaign' => [fn (): string => route('newsletter.show', Campaign::factory()->sent()->create()), 'location'],
+]);

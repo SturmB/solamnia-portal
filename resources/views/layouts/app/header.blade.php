@@ -7,6 +7,12 @@
         request()->routeIs('kb.show') => 'location',
         default => null,
     };
+
+    $newsletterAriaCurrent = match (true) {
+        request()->routeIs('newsletter.index') => 'page',
+        request()->routeIs('newsletter.show') => 'location',
+        default => null,
+    };
 @endphp
 
 <head>
@@ -34,7 +40,8 @@
                 wire:navigate>
                 {{ __('Dashboard') }}
             </flux:navbar.item>
-            <flux:navbar.item icon="newspaper" :href="route('newsletter.index')" wire:navigate>
+            <flux:navbar.item icon="newspaper" :href="route('newsletter.index')" wire:navigate
+                :current="request()->routeIs('newsletter.*')" :aria-current="$newsletterAriaCurrent">
                 {{ __('Newsletter archive') }}
             </flux:navbar.item>
             <flux:navbar.item icon="book-open" :href="route('kb.index')" :current="request()->routeIs('kb.*')"
@@ -61,7 +68,8 @@
                 wire:navigate>
                 {{ __('Dashboard') }}
             </flux:sidebar.item>
-            <flux:sidebar.item icon="newspaper" :href="route('newsletter.index')" wire:navigate>
+            <flux:sidebar.item icon="newspaper" :href="route('newsletter.index')" wire:navigate
+                :current="request()->routeIs('newsletter.*')" :aria-current="$newsletterAriaCurrent">
                 {{ __('Newsletter archive') }}
             </flux:sidebar.item>
             <flux:sidebar.item icon="book-open" :href="route('kb.index')" :current="request()->routeIs('kb.*')"
