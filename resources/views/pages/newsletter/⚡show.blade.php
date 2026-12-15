@@ -22,6 +22,16 @@ new class extends Component {
             @case('text')
                 <div>{!! $section['html'] !!}</div>
             @break
+
+            @case('image')
+                @if ($section['href'])
+                    <a href="{{ $section['href'] }}">
+                        <img src="{{ $section['src'] }}" alt="{{ $section['alt'] }}">
+                    </a>
+                @else
+                    <img src="{{ $section['src'] }}" alt="{{ $section['alt'] }}">
+                @endif
+            @break
         @endswitch
     @endforeach
 </article>
