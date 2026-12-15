@@ -72,12 +72,9 @@ class Campaign extends Model
     }
 
     /**
-     * Map the Admin's Markdown onto the email layout as MJML blocks: a paragraph
-     * holding only an image becomes a full-width fluid <mj-image>, consecutive
-     * `###` stories pair up into two side-by-side columns (stacking on mobile),
-     * and everything else flows as full-width <mj-text>.
+     * @return list<array{kind: 'image', src: string, alt: string, href: string|null}|array{kind: 'text'|'story', html: string}>
      */
-    private function bodyMjml(string $bodyHtml): string
+    private function bodyBlocks(string $bodyHtml): array
     {
         $dom = HTMLDocument::createFromString("<body>{$bodyHtml}</body>", LIBXML_NOERROR, 'UTF-8');
 
@@ -108,6 +105,19 @@ class Campaign extends Model
                 $blocks[] = ['kind' => 'text', 'html' => $html];
             }
         }
+
+        return $blocks;
+    }
+
+    /**
+     * Map the Admin's Markdown onto the email layout as MJML blocks: a paragraph
+     * holding only an image becomes a full-width fluid <mj-image>, consecutive
+     * `###` stories pair up into two side-by-side columns (stacking on mobile),
+     * and everything else flows as full-width <mj-text>.
+     */
+    private function bodyMjml(string $bodyHtml): string
+    {
+        $blocks = $this->bodyBlocks($bodyHtml);
 
         $sections = [];
         $sawStory = false;
