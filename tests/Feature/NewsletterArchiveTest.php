@@ -132,3 +132,10 @@ test('archived campaigns escape raw HTML and disable unsafe links', function ():
         ->assertSee('<b>raw HTML</b>')
         ->assertDontSeeHtml('href="javascript:');
 });
+
+test('guests are redirected to login when visiting the newsletter archive', function (string $url): void {
+    $this->get($url)->assertRedirectToRoute('login');
+})->with([
+    'archive index' => fn (): string => route('newsletter.index'),
+    'archived campaign' => fn (): string => route('newsletter.show', Campaign::factory()->sent()->create()),
+]);
