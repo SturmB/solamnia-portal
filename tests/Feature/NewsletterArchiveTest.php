@@ -115,3 +115,20 @@ test('archived campaigns display paired stories in reading order', function (): 
             'The cinnamon popcorn recipe is ready.',
         ]);
 });
+
+test('archived campaigns escape raw HTML and disable unsafe links', function (): void {
+    $campaign = Campaign::factory()->sent()->create([
+        'body_markdown' => <<<'MD'
+            **Welcome** to Solamnia. Here is <b>raw HTML</b>.
+
+            [Click me](javascript:alert('x'))
+            MD,
+    ]);
+
+    actingAs(User::factory()->sso()->create())
+        ->get(route('newsletter.show', $campaign))
+        ->assertOk()
+        ->assertSeeHtml('<strong>Welcome</strong>')
+        ->assertSee('<b>raw HTML</b>')
+        ->assertDontSeeHtml('href="javascript:');
+});
