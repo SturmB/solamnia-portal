@@ -139,3 +139,24 @@ test('guests are redirected to login when visiting the newsletter archive', func
     'archive index' => fn (): string => route('newsletter.index'),
     'archived campaign' => fn (): string => route('newsletter.show', Campaign::factory()->sent()->create()),
 ]);
+
+test('members can follow campaign subjects to their archived newsletters', function (): void {
+    $campaigns = Campaign::factory()->sent()->forEachSequence(
+        ['subject' => 'Spring update'],
+        ['subject' => 'Summer update'],
+    )->create();
+
+    $html = actingAs(User::factory()->sso()->create())
+        ->get(route('newsletter.index'))
+        ->assertOk()
+        ->getContent();
+
+    $document = HTMLDocument::createFromString($html);
+
+    foreach ($campaigns as $campaign) {
+        $url = route('newsletter.show', $campaign);
+        $link = $document->querySelector("a[href=\"{$url}\"]");
+
+        expect(trim($link?->textContent ?? ''))->toBe($campaign->subject);
+    }
+});

@@ -28,7 +28,9 @@ new #[Title('Newsletter archive')] class extends Component {
     <ul>
         @foreach ($this->campaigns as $campaign)
             <li wire:key="campaign-{{ $campaign->id }}">
-                <span>{{ $campaign->subject }}</span>
+                <a href="{{ route('newsletter.show', $campaign) }}" wire:navigate>
+                    {{ $campaign->subject }}
+                </a>
                 <time datetime="{{ $campaign->sent_at->toDateString() }}">
                     {{ $campaign->sent_at->format('F j, Y') }}
                 </time>
