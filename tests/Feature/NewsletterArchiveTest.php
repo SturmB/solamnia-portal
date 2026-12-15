@@ -85,3 +85,33 @@ test('archived campaigns preserve images and their links', function (): void {
     expect($document->querySelector(
         'article a[href="https://app.plex.tv"] img[src="/storage/campaigns/plex.webp"]')?->getAttribute('alt'))->toBe('Open Plex');
 });
+
+test('archived campaigns display paired stories in reading order', function (): void {
+    $campaign = Campaign::factory()->sent()->create([
+        'body_markdown' => <<<'MD'
+            ## What's new
+
+            Two additions to Solamnia this month.
+
+            ### Movie night
+
+            The projector is booked for Friday.
+
+            ### From the kitchen
+
+            The cinnamon popcorn recipe is ready.
+            MD,
+    ]);
+
+    actingAs(User::factory()->sso()->create())
+        ->get(route('newsletter.show', $campaign))
+        ->assertOk()
+        ->assertSeeTextInOrder([
+            "What's new",
+            'Two additions to Solamnia this month.',
+            'Movie night',
+            'The projector is booked for Friday.',
+            'From the kitchen',
+            'The cinnamon popcorn recipe is ready.',
+        ]);
+});
