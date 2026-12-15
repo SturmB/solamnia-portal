@@ -14,6 +14,14 @@ new class extends Component {
 };
 ?>
 
-<div>
-    {{-- Breathing in, I calm body and mind. Breathing out, I smile. - Thich Nhat Hanh --}}
-</div>
+<article>
+    <h1>{{ $campaign->subject }}</h1>
+
+    @foreach ($campaign->archiveSections() as $section)
+        @switch($section['kind'])
+            @case('text')
+                <div>{!! $section['html'] !!}</div>
+            @break
+        @endswitch
+    @endforeach
+</article>

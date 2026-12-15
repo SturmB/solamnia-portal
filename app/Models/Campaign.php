@@ -76,6 +76,19 @@ class Campaign extends Model
     }
 
     /**
+     * @return iterable<int, BodySection>
+     */
+    public function archiveSections(): iterable
+    {
+        $bodyHtml = Str::markdown($this->body_markdown, [
+            'html_input' => 'escape',
+            'allow_unsafe_links' => false,
+        ]);
+
+        return $this->bodySections($bodyHtml);
+    }
+
+    /**
      * @return list<BodyBlock>
      */
     private function bodyBlocks(string $bodyHtml): array
@@ -161,9 +174,9 @@ class Campaign extends Model
             if ($section['kind'] === 'image') {
                 $href = $section['href'] === null
                     ? ''
-                    : sprintf(' href="%s"', htmlspecialchars($section['href'], ENT_QUOTES));
+                    : sprintf('href="%s"', htmlspecialchars($section['href'], ENT_QUOTES));
                 $sections[] = sprintf(
-                    '<mj-section><mj-column><mj-image fluid-on-mobile="true" border-radius="10px" src="%s" alt="%s"%s /></mj-column></mj-section>',
+                    '<mj-section><mj-column><mj-image fluid-on-mobile="true" border-radius="10px" src="%s" alt="%s" %s /></mj-column></mj-section>',
                     htmlspecialchars($section['src'], ENT_QUOTES),
                     htmlspecialchars($section['alt'], ENT_QUOTES),
                     $href,
