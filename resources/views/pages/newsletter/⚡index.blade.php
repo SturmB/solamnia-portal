@@ -25,16 +25,20 @@ new #[Title('Newsletter archive')] class extends Component {
 <section>
     <h1>{{ __('Newsletter archive') }}</h1>
 
-    <ul>
-        @foreach ($this->campaigns as $campaign)
-            <li wire:key="campaign-{{ $campaign->id }}">
-                <a href="{{ route('newsletter.show', $campaign) }}" wire:navigate>
-                    {{ $campaign->subject }}
-                </a>
-                <time datetime="{{ $campaign->sent_at->toDateString() }}">
-                    {{ $campaign->sent_at->format('F j, Y') }}
-                </time>
-            </li>
-        @endforeach
-    </ul>
+    @if ($this->campaigns->isNotEmpty())
+        <ul>
+            @foreach ($this->campaigns as $campaign)
+                <li wire:key="campaign-{{ $campaign->id }}">
+                    <a href="{{ route('newsletter.show', $campaign) }}" wire:navigate>
+                        {{ $campaign->subject }}
+                    </a>
+                    <time datetime="{{ $campaign->sent_at->toDateString() }}">
+                        {{ $campaign->sent_at->format('F j, Y') }}
+                    </time>
+                </li>
+            @endforeach
+        </ul>
+    @else
+        <p>{{ __('No newsletters have been sent yet.') }}</p>
+    @endif
 </section>

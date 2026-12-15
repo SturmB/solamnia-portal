@@ -197,3 +197,12 @@ test('newsletter navigation indicates the current location', function (Closure $
     'on the archive' => [fn (): string => route('newsletter.index'), 'page'],
     'on a campaign' => [fn (): string => route('newsletter.show', Campaign::factory()->sent()->create()), 'location'],
 ]);
+
+test('members see a message when no newsletters have been sent', function (): void {
+    Campaign::factory()->create();
+
+    actingAs(User::factory()->sso()->create())
+        ->get(route('newsletter.index'))
+        ->assertOk()
+        ->assertSeeText('No newsletters have been sent yet.');
+});
