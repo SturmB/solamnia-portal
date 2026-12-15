@@ -57,7 +57,7 @@ test('members can read a sent campaign without subscriber links', function (): v
         ->get(route('newsletter.show', $campaign))
         ->assertOk()
         ->assertSee('Summer update')
-        ->assertSee('new server')
+        ->assertSeeHtml('<strong>new server</strong>', false)
         ->assertDontSee('/unsubscribe/')
         ->assertDontSee("/campaigns/{$campaign->id}/view/");
 });
