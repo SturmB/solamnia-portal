@@ -34,6 +34,9 @@
                 wire:navigate>
                 {{ __('Dashboard') }}
             </flux:navbar.item>
+            <flux:navbar.item icon="newspaper" :href="route('newsletter.index')" wire:navigate>
+                {{ __('Newsletter archive') }}
+            </flux:navbar.item>
             <flux:navbar.item icon="book-open" :href="route('kb.index')" :current="request()->routeIs('kb.*')"
                 wire:navigate :aria-current="$kbAriaCurrent">
                 {{ __('Knowledge base') }}
@@ -57,6 +60,9 @@
             <flux:sidebar.item icon="layout-grid" :href="route('dashboard')" :current="request()->routeIs('dashboard')"
                 wire:navigate>
                 {{ __('Dashboard') }}
+            </flux:sidebar.item>
+            <flux:sidebar.item icon="newspaper" :href="route('newsletter.index')" wire:navigate>
+                {{ __('Newsletter archive') }}
             </flux:sidebar.item>
             <flux:sidebar.item icon="book-open" :href="route('kb.index')" :current="request()->routeIs('kb.*')"
                 wire:navigate :aria-current="$kbAriaCurrent">

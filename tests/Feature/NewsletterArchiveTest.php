@@ -160,3 +160,19 @@ test('members can follow campaign subjects to their archived newsletters', funct
         expect(trim($link?->textContent ?? ''))->toBe($campaign->subject);
     }
 });
+
+test('members can reach the newsletter archive from navigation', function (string $selector): void {
+    $html = actingAs(User::factory()->sso()->create())
+        ->get(route('dashboard'))
+        ->assertOk()
+        ->getContent();
+
+    $document = HTMLDocument::createFromString($html);
+    $url = route('newsletter.index');
+    $link = $document->querySelector("{$selector} a[href=\"{$url}\"]");
+
+    expect(trim($link?->textContent ?? ''))->toBe('Newsletter archive');
+})->with([
+    'desktop navbar' => '[data-flux-navbar]',
+    'mobile drawer' => '[data-flux-sidebar-nav]',
+]);
