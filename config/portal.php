@@ -20,4 +20,24 @@ return [
         ['name' => 'Recipes', 'description' => 'Find something good to cook', 'url' => 'https://recipes.solamnia.tv', 'monitor' => 26],
     ],
 
+    /*
+    |--------------------------------------------------------------------------
+    | Markdown
+    |--------------------------------------------------------------------------
+    |
+    | Rendering options shared by Knowledge Base articles and archived
+    | newsletters displayed within the Member portal.
+    |
+    */
+
+    'markdown' => [
+        'html_input' => 'escape',
+        'allow_unsafe_links' => false,
+        'table' => [
+            'wrap' => [
+                'enabled' => true,
+                'attributes' => ['class' => 'kb-table'],
+            ],
+        ],
+    ],
 ];

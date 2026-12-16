@@ -46,11 +46,10 @@ class Article extends Model
      */
     protected function bodyHtml(): Attribute
     {
-        return Attribute::get(fn (): string => Str::markdown($this->body_markdown, [
-            'html_input' => 'escape',
-            'allow_unsafe_links' => false,
-            'table' => ['wrap' => ['enabled' => true, 'attributes' => ['class' => 'kb-table']]],
-        ]));
+        return Attribute::get(fn (): string => Str::markdown(
+            $this->body_markdown,
+            config()->array('portal.markdown'),
+        ));
     }
 
     protected function casts(): array

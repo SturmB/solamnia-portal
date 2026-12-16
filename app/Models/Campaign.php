@@ -80,11 +80,7 @@ class Campaign extends Model
      */
     public function archiveSections(): iterable
     {
-        $bodyHtml = Str::markdown($this->body_markdown, [
-            'html_input' => 'escape',
-            'allow_unsafe_links' => false,
-            'table' => ['wrap' => ['enabled' => true, 'attributes' => ['class' => 'kb-table']]],
-        ]);
+        $bodyHtml = Str::markdown($this->body_markdown, config()->array('portal.markdown'));
 
         return $this->bodySections($bodyHtml);
     }
