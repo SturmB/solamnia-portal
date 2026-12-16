@@ -237,9 +237,10 @@ body:has(#aurora)::before {
     background-attachment: fixed;
 }
 
-/* ---- The Reading Column (DESIGN.md: Knowledge Base). Styles the article body,
-   which is rendered Markdown and so can't carry utility classes. ---- */
-.kb-prose {
+/* Shared typography for rendered Markdown in the Knowledge Base
+   and Newsletter archive. */
+.kb-prose,
+.newsletter-prose {
     max-width: 68ch;
     font-size: 1.0625rem;
     line-height: 1.6;

@@ -40,7 +40,7 @@ new class extends Component {
     @foreach ($campaign->archiveSections() as $section)
         @switch($section['kind'])
             @case('text')
-                <div>{!! $section['html'] !!}</div>
+                <div class="newsletter-prose">{!! $section['html'] !!}</div>
             @break
 
             @case('image')
@@ -55,8 +55,8 @@ new class extends Component {
 
             @case('pair')
                 <div class="grid gap-6 md:grid-cols-2">
-                    <div>{!! $section['left'] !!}</div>
-                    <div>{!! $section['right'] !!}</div>
+                    <div class="newsletter-prose min-w-0">{!! $section['left'] !!}</div>
+                    <div class="newsletter-prose min-w-0">{!! $section['right'] !!}</div>
                 </div>
             @break
         @endswitch
