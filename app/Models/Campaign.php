@@ -83,6 +83,7 @@ class Campaign extends Model
         $bodyHtml = Str::markdown($this->body_markdown, [
             'html_input' => 'escape',
             'allow_unsafe_links' => false,
+            'table' => ['wrap' => ['enabled' => true, 'attributes' => ['class' => 'kb-table']]],
         ]);
 
         return $this->bodySections($bodyHtml);

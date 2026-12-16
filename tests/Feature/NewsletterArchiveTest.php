@@ -265,3 +265,18 @@ test('the aurora dims when reading an archived newsletter', function (): void {
         ->assertOk()
         ->assertSeeHtml('data-aurora="0.1"');
 });
+
+test('archived campaign tables are wrapped so they can scroll', function (): void {
+    $campaign = Campaign::factory()->sent()->create([
+        'body_markdown' => <<<'MD'
+            | Quality | Speed   |
+            | ------- | ------- |
+            | 4K      | 25 Mbps |
+            MD,
+    ]);
+
+    actingAs(User::factory()->sso()->create())
+        ->get(route('newsletter.show', $campaign))
+        ->assertOk()
+        ->assertSeeHtml('<div class="kb-table"><table>');
+});
