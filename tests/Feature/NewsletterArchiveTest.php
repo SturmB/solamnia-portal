@@ -4,10 +4,18 @@ use App\Models\Campaign;
 use App\Models\Subscriber;
 use App\Models\User;
 use Dom\HTMLDocument;
+use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Str;
 
 use function Pest\Laravel\actingAs;
 use function Pest\Laravel\travelBack;
 use function Pest\Laravel\travelTo;
+
+beforeEach(function (): void {
+    config(['services.uptimekuma.url' => null]);
+
+    Http::preventStrayRequests();
+});
 
 test('members see only sent campaigns, newest first', function (): void {
     travelTo('2026-12-14 14:09:00');
@@ -137,6 +145,7 @@ test('archived campaigns escape raw HTML and disable unsafe links', function ():
         ->assertOk()
         ->assertSeeHtml('<strong>Welcome</strong>')
         ->assertSee('<b>raw HTML</b>')
+        ->assertDontSeeHtml('<b>raw HTML</b>')
         ->assertDontSeeHtml('href="javascript:');
 });
 
@@ -149,7 +158,7 @@ test('guests are redirected to login when visiting the newsletter archive', func
 
 test('members can follow campaign subjects to their archived newsletters', function (): void {
     $campaigns = Campaign::factory()->sent()->forEachSequence(
-        ['subject' => 'Spring update'],
+        ['subject' => '<b>Spring</b> update'],
         ['subject' => 'Summer update'],
     )->create();
 
@@ -178,7 +187,7 @@ test('members can reach the newsletter archive from navigation', function (strin
     $url = route('newsletter.index');
     $link = $document->querySelector("{$selector} a[href=\"{$url}\"]");
 
-    expect(trim($link?->textContent ?? ''))->toBe('Newsletter archive');
+    expect(Str::squish($link?->textContent ?? ''))->toBe('Newsletter archive');
 })->with([
     'desktop navbar' => '[data-flux-navbar]',
     'mobile drawer' => '[data-flux-sidebar-nav]',
@@ -226,23 +235,26 @@ test('members can return to the archive from a newsletter', function (): void {
     $url = route('newsletter.index');
     $link = $document->querySelector("article a[href=\"{$url}\"]");
 
-    expect($link?->textContent ?? '')->toContain('Newsletter archive');
+    expect(Str::squish($link?->textContent ?? ''))->toContain('Newsletter archive');
 });
 
-test('the newsletter page title includes the campaign subject', function (): void {
+test('the newsletter heading and page title escape the campaign subject', function (): void {
     $campaign = Campaign::factory()->sent()->create([
-        'subject' => 'Summer update',
+        'subject' => '<b>Summer</b> update',
     ]);
 
     $html = actingAs(User::factory()->sso()->create())
         ->get(route('newsletter.show', $campaign))
         ->assertOk()
+        ->assertDontSeeHtml($campaign->subject)
         ->getContent();
 
     $document = HTMLDocument::createFromString($html);
 
     expect($document->querySelector('head title')?->textContent ?? '')
         ->toContain($campaign->subject);
+    expect(trim($document->querySelector('article h1')?->textContent ?? ''))
+        ->toBe($campaign->subject);
 });
 
 test('the aurora dims when reading an archived newsletter', function (): void {
