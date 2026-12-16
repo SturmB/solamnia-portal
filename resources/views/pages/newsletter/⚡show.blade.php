@@ -38,19 +38,25 @@ new class extends Component {
     </p>
 
     @foreach ($campaign->archiveSections() as $section)
+        @if ($section['divider'] ?? false)
+            <hr class="border-edge my-6">
+        @endif
+
         @switch($section['kind'])
             @case('text')
                 <div class="newsletter-prose">{!! $section['html'] !!}</div>
             @break
 
             @case('image')
-                @if ($section['href'])
-                    <a href="{{ $section['href'] }}">
+                <div class="newsletter-prose my-5">
+                    @if ($section['href'])
+                        <a href="{{ $section['href'] }}" class="block">
+                            <img src="{{ $section['src'] }}" alt="{{ $section['alt'] }}">
+                        </a>
+                    @else
                         <img src="{{ $section['src'] }}" alt="{{ $section['alt'] }}">
-                    </a>
-                @else
-                    <img src="{{ $section['src'] }}" alt="{{ $section['alt'] }}">
-                @endif
+                    @endif
+                </div>
             @break
 
             @case('pair')

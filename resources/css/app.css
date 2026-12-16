@@ -376,3 +376,7 @@ body:has(#aurora)::before {
         color: var(--color-ink);
     }
 }
+
+.newsletter-prose > :is(h2, h3):first-child {
+    margin-top: 0;
+}

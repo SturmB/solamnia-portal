@@ -105,7 +105,7 @@ test('archived campaigns display paired stories in reading order', function (): 
             MD,
     ]);
 
-    actingAs(User::factory()->sso()->create())
+    $html = actingAs(User::factory()->sso()->create())
         ->get(route('newsletter.show', $campaign))
         ->assertOk()
         ->assertSeeTextInOrder([
@@ -115,7 +115,12 @@ test('archived campaigns display paired stories in reading order', function (): 
             'The projector is booked for Friday.',
             'From the kitchen',
             'The cinnamon popcorn recipe is ready.',
-        ]);
+        ])
+        ->getContent();
+
+    $document = HTMLDocument::createFromString($html);
+
+    expect($document->querySelectorAll('article hr'))->toHaveCount(1);
 });
 
 test('archived campaigns escape raw HTML and disable unsafe links', function (): void {
