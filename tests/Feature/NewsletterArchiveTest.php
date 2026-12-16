@@ -244,3 +244,12 @@ test('the newsletter page title includes the campaign subject', function (): voi
     expect($document->querySelector('head title')?->textContent ?? '')
         ->toContain($campaign->subject);
 });
+
+test('the aurora dims when reading an archived newsletter', function (): void {
+    $campaign = Campaign::factory()->sent()->create();
+
+    actingAs(User::factory()->sso()->create())
+        ->get(route('newsletter.show', $campaign))
+        ->assertOk()
+        ->assertSeeHtml('data-aurora="0.1"');
+});
