@@ -7,13 +7,20 @@
         request()->routeIs('kb.show') => 'location',
         default => null,
     };
+
+    $newsletterAriaCurrent = match (true) {
+        request()->routeIs('newsletter.index') => 'page',
+        request()->routeIs('newsletter.show') => 'location',
+        default => null,
+    };
 @endphp
 
 <head>
     @include('partials.head')
 </head>
 
-<body class="bg-night text-ink min-h-screen font-sans" data-aurora="{{ request()->routeIs('kb.*') ? '0.1' : '0.25' }}">
+<body class="bg-night text-ink min-h-screen font-sans"
+    data-aurora="{{ request()->routeIs('kb.*', 'newsletter.show') ? '0.1' : '0.25' }}">
     {{-- The living sky, rendered by resources/js/aurora.js. @persist keeps the
          one canvas (and its GL context) alive across wire:navigate. --}}
     @persist('aurora')
@@ -33,6 +40,10 @@
             <flux:navbar.item icon="layout-grid" :href="route('dashboard')" :current="request()->routeIs('dashboard')"
                 wire:navigate>
                 {{ __('Dashboard') }}
+            </flux:navbar.item>
+            <flux:navbar.item icon="newspaper" :href="route('newsletter.index')" wire:navigate
+                :current="request()->routeIs('newsletter.*')" :aria-current="$newsletterAriaCurrent">
+                {{ __('Newsletter archive') }}
             </flux:navbar.item>
             <flux:navbar.item icon="book-open" :href="route('kb.index')" :current="request()->routeIs('kb.*')"
                 wire:navigate :aria-current="$kbAriaCurrent">
@@ -57,6 +68,10 @@
             <flux:sidebar.item icon="layout-grid" :href="route('dashboard')" :current="request()->routeIs('dashboard')"
                 wire:navigate>
                 {{ __('Dashboard') }}
+            </flux:sidebar.item>
+            <flux:sidebar.item icon="newspaper" :href="route('newsletter.index')" wire:navigate
+                :current="request()->routeIs('newsletter.*')" :aria-current="$newsletterAriaCurrent">
+                {{ __('Newsletter archive') }}
             </flux:sidebar.item>
             <flux:sidebar.item icon="book-open" :href="route('kb.index')" :current="request()->routeIs('kb.*')"
                 wire:navigate :aria-current="$kbAriaCurrent">

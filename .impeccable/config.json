@@ -1,0 +1,26 @@
+{
+  "detector": {
+    "ignoreRules": [],
+    "ignoreFiles": [],
+    "ignoreValues": [
+      {
+        "rule": "overused-font",
+        "value": "inter",
+        "files": [
+          "public/fonts/filament/filament/inter/index.css"
+        ],
+        "createdAt": "2026-12-15T19:39:36.308Z",
+        "reason": "Agent verified this published Filament admin font stylesheet is byte-identical to the vendor asset and unchanged from main."
+      },
+      {
+        "rule": "border-accent-on-rounded",
+        "value": "*",
+        "files": [
+          "public/js/filament/forms/components/color-picker.js"
+        ],
+        "createdAt": "2026-12-15T19:53:37.237Z",
+        "reason": "Agent verified the 12px black border belongs to the saturation slider in Filament's published color picker. The file matches the vendor bundle and contains no rounded card at this match."
+      }
+    ]
+  }
+}

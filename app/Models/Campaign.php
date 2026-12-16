@@ -18,6 +18,10 @@ use Spatie\Mjml\Mjml;
 /**
  * @property Carbon|null $scheduled_at
  * @property Carbon|null $sent_at
+ *
+ * @phpstan-type ImageBlock array{kind: 'image', src: string, alt: string, href: string|null}
+ * @phpstan-type BodyBlock ImageBlock|array{kind: 'text'|'story', html: string}
+ * @phpstan-type BodySection ImageBlock|array{kind: 'text', html: string, divider: bool}|array{kind: 'pair', left: string, right: string, divider: bool}
  */
 #[Fillable(['subject', 'body_markdown'])]
 class Campaign extends Model
@@ -72,16 +76,23 @@ class Campaign extends Model
     }
 
     /**
-     * Map the Admin's Markdown onto the email layout as MJML blocks: a paragraph
-     * holding only an image becomes a full-width fluid <mj-image>, consecutive
-     * `###` stories pair up into two side-by-side columns (stacking on mobile),
-     * and everything else flows as full-width <mj-text>.
+     * @return iterable<int, BodySection>
      */
-    private function bodyMjml(string $bodyHtml): string
+    public function archiveSections(): iterable
+    {
+        $bodyHtml = Str::markdown($this->body_markdown, config()->array('portal.markdown'));
+
+        return $this->bodySections($bodyHtml);
+    }
+
+    /**
+     * @return list<BodyBlock>
+     */
+    private function bodyBlocks(string $bodyHtml): array
     {
         $dom = HTMLDocument::createFromString("<body>{$bodyHtml}</body>", LIBXML_NOERROR, 'UTF-8');
 
-        /** @var list<array{kind: 'image', src: string, alt: string, href: string|null}|array{kind: 'text'|'story', html: string}> $blocks */
+        /** @var list<BodyBlock> $blocks */
         $blocks = [];
 
         foreach ($dom->body->childNodes ?? [] as $node) {
@@ -109,45 +120,77 @@ class Campaign extends Model
             }
         }
 
-        $sections = [];
+        return $blocks;
+    }
+
+    /**
+     * Pair consecutive ### stories and mark where a new story needs a divider.
+     * Images and continuation prose belong to the story above them.
+     *
+     * @return iterable<int, BodySection>
+     */
+    private function bodySections(string $bodyHtml): iterable
+    {
+        $blocks = $this->bodyBlocks($bodyHtml);
         $sawStory = false;
 
         for ($i = 0, $count = count($blocks); $i < $count; $i++) {
             $block = $blocks[$i];
 
-            // A hairline (the edge token) opens each new story after the first — a
-            // heading-led text block or a ### band. Images and continuation prose
-            // belong to the story above them, so they never carry a rule.
-            $startsStory = match ($block['kind']) {
-                'image' => false,
-                'story' => true,
-                default => (bool) preg_match('/^\s*<h[12]\b/i', $block['html']),
-            };
-            $rule = $startsStory && $sawStory
-                ? ' border-top="1px solid #1b1f30" padding-top="24px"'
-                : '';
+            if ($block['kind'] === 'image') {
+                yield $block;
+
+                continue;
+            }
+
+            $startsStory = $block['kind'] === 'story' || preg_match('/^\s*<h[12]\b/i', $block['html']) === 1;
+            $divider = $startsStory && $sawStory;
             $sawStory = $sawStory || $startsStory;
 
-            if ($block['kind'] === 'image') {
-                $href = $block['href'] === null
-                    ? ''
-                    : sprintf(' href="%s"', htmlspecialchars($block['href'], ENT_QUOTES));
-                $sections[] = sprintf(
-                    '<mj-section%s><mj-column><mj-image fluid-on-mobile="true" border-radius="10px" src="%s" alt="%s"%s /></mj-column></mj-section>',
-                    $rule,
-                    htmlspecialchars($block['src'], ENT_QUOTES),
-                    htmlspecialchars($block['alt'], ENT_QUOTES),
-                    $href,
-                );
-            } elseif ($block['kind'] === 'story' && ($blocks[$i + 1]['kind'] ?? null) === 'story') {
-                $sections[] = "<mj-section{$rule}>"
-                    ."<mj-column padding-right=\"10px\"><mj-text>{$block['html']}</mj-text></mj-column>"
-                    ."<mj-column padding-left=\"10px\"><mj-text>{$blocks[$i + 1]['html']}</mj-text></mj-column>"
-                    .'</mj-section>';
+            $next = $blocks[$i + 1] ?? null;
+
+            if ($block['kind'] === 'story' && ($next['kind'] ?? null) === 'story') {
+                yield [
+                    'kind' => 'pair',
+                    'left' => $block['html'],
+                    'right' => $next['html'],
+                    'divider' => $divider,
+                ];
                 $i++;
             } else {
-                // plain flow, or a ### story with no partner — full width either way
-                $sections[] = "<mj-section{$rule}><mj-column><mj-text>{$block['html']}</mj-text></mj-column></mj-section>";
+                yield ['kind' => 'text', 'html' => $block['html'], 'divider' => $divider];
+            }
+        }
+    }
+
+    private function bodyMjml(string $bodyHtml): string
+    {
+        $sections = [];
+
+        foreach ($this->bodySections($bodyHtml) as $section) {
+            if ($section['kind'] === 'image') {
+                $href = $section['href'] === null
+                    ? ''
+                    : sprintf('href="%s"', htmlspecialchars($section['href'], ENT_QUOTES));
+                $sections[] = sprintf(
+                    '<mj-section><mj-column><mj-image fluid-on-mobile="true" border-radius="10px" src="%s" alt="%s" %s /></mj-column></mj-section>',
+                    htmlspecialchars($section['src'], ENT_QUOTES),
+                    htmlspecialchars($section['alt'], ENT_QUOTES),
+                    $href,
+                );
+
+                continue;
+            }
+
+            $rule = $section['divider'] ? ' border-top="1px solid #1b1f30" padding-top="24px"' : '';
+
+            if ($section['kind'] === 'pair') {
+                $sections[] = "<mj-section{$rule}>"
+                    ."<mj-column padding-right=\"10px\"><mj-text>{$section['left']}</mj-text></mj-column>"
+                    ."<mj-column padding-left=\"10px\"><mj-text>{$section['right']}</mj-text></mj-column>"
+                    .'</mj-section>';
+            } else {
+                $sections[] = "<mj-section{$rule}><mj-column><mj-text>{$section['html']}</mj-text></mj-column></mj-section>";
             }
         }
 

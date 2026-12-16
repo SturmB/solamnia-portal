@@ -1,6 +1,7 @@
 <?php
 
 use App\Models\Campaign;
+use Dom\HTMLDocument;
 
 it('renders the Markdown body into branded HTML', function (): void {
     $campaign = Campaign::factory()->make([
@@ -81,6 +82,19 @@ it('pairs consecutive ### stories into a two-column row while the lead story sta
 
     // exactly one two-column row: both columns of the pair, nothing else halved
     expect(substr_count($html, 'class="mj-column-per-50'))->toBe(2);
+});
+
+it('keeps an unpaired story full width after a pair', function (): void {
+    $campaign = Campaign::factory()->make([
+        'body_markdown' => "### First story\n\nLeft.\n\n### Second story\n\nRight.\n\n### Third story\n\nFull width.",
+    ]);
+
+    $html = $campaign->renderHtml();
+    $document = HTMLDocument::createFromString($html, LIBXML_NOERROR, 'UTF-8');
+
+    expect($document->querySelectorAll('.mj-column-per-50 h3'))->toHaveCount(2);
+    expect($document->querySelector('.mj-column-per-100 h3')?->textContent)->toBe('Third story');
+    expect(substr_count($html, 'border-top:1px solid #1b1f30'))->toBe(1);
 });
 
 it('rules a hairline before each new story after the first, but not before the first or between a story and its own image', function (): void {
