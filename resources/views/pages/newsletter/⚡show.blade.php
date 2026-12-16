@@ -20,7 +20,7 @@ new class extends Component {
 };
 ?>
 
-<article class="max-w-184 mx-auto w-full">
+<article class="max-w-184 wrap-anywhere mx-auto w-full">
     <a href="{{ route('newsletter.index') }}" wire:navigate class="text-violet-text text-sm font-semibold">
         <span aria-hidden="true">←</span> {{ __('Newsletter archive') }}
     </a>
@@ -38,33 +38,35 @@ new class extends Component {
     </p>
 
     @foreach ($campaign->archiveSections() as $section)
-        @if ($section['divider'] ?? false)
-            <hr class="border-edge my-6">
-        @endif
+        <div wire:key="campaign-{{ $campaign->id }}-section-{{ $loop->index }}">
+            @if ($section['divider'] ?? false)
+                <hr class="border-edge my-6">
+            @endif
 
-        @switch($section['kind'])
-            @case('text')
-                <div class="newsletter-prose">{!! $section['html'] !!}</div>
-            @break
+            @switch($section['kind'])
+                @case('text')
+                    <div class="newsletter-prose">{!! $section['html'] !!}</div>
+                @break
 
-            @case('image')
-                <div class="newsletter-prose my-5">
-                    @if ($section['href'])
-                        <a href="{{ $section['href'] }}" class="block">
+                @case('image')
+                    <div class="newsletter-prose my-5">
+                        @if ($section['href'])
+                            <a href="{{ $section['href'] }}" class="block">
+                                <img src="{{ $section['src'] }}" alt="{{ $section['alt'] }}">
+                            </a>
+                        @else
                             <img src="{{ $section['src'] }}" alt="{{ $section['alt'] }}">
-                        </a>
-                    @else
-                        <img src="{{ $section['src'] }}" alt="{{ $section['alt'] }}">
-                    @endif
-                </div>
-            @break
+                        @endif
+                    </div>
+                @break
 
-            @case('pair')
-                <div class="grid gap-6 md:grid-cols-2">
-                    <div class="newsletter-prose min-w-0">{!! $section['left'] !!}</div>
-                    <div class="newsletter-prose min-w-0">{!! $section['right'] !!}</div>
-                </div>
-            @break
-        @endswitch
+                @case('pair')
+                    <div class="grid gap-6 md:grid-cols-2">
+                        <div class="newsletter-prose min-w-0">{!! $section['left'] !!}</div>
+                        <div class="newsletter-prose min-w-0">{!! $section['right'] !!}</div>
+                    </div>
+                @break
+            @endswitch
+        </div>
     @endforeach
 </article>
