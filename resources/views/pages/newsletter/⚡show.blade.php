@@ -15,6 +15,10 @@ new class extends Component {
 ?>
 
 <article>
+    <a href="{{ route('newsletter.index') }}" wire:navigate class="text-violet-text text-sm font-semibold">
+        <span aria-hidden="true">←</span> {{ __('Newsletter archive') }}
+    </a>
+
     <h1>{{ $campaign->subject }}</h1>
 
     @foreach ($campaign->archiveSections() as $section)

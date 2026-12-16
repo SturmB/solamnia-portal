@@ -206,3 +206,18 @@ test('members see a message when no newsletters have been sent', function (): vo
         ->assertOk()
         ->assertSeeText('No newsletters have been sent yet.');
 });
+
+test('members can return to the archive from a newsletter', function (): void {
+    $campaign = Campaign::factory()->sent()->create();
+
+    $html = actingAs(User::factory()->sso()->create())
+        ->get(route('newsletter.show', $campaign))
+        ->assertOk()
+        ->getContent();
+
+    $document = HTMLDocument::createFromString($html);
+    $url = route('newsletter.index');
+    $link = $document->querySelector("article a[href=\"{$url}\"]");
+
+    expect($link?->textContent ?? '')->toContain('Newsletter archive');
+});
