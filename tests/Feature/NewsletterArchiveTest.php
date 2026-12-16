@@ -221,3 +221,19 @@ test('members can return to the archive from a newsletter', function (): void {
 
     expect($link?->textContent ?? '')->toContain('Newsletter archive');
 });
+
+test('the newsletter page title includes the campaign subject', function (): void {
+    $campaign = Campaign::factory()->sent()->create([
+        'subject' => 'Summer update',
+    ]);
+
+    $html = actingAs(User::factory()->sso()->create())
+        ->get(route('newsletter.show', $campaign))
+        ->assertOk()
+        ->getContent();
+
+    $document = HTMLDocument::createFromString($html);
+
+    expect($document->querySelector('head title')?->textContent ?? '')
+        ->toContain($campaign->subject);
+});

@@ -2,6 +2,7 @@
 
 use App\Enums\CampaignStatus;
 use App\Models\Campaign;
+use Illuminate\Contracts\View\View;
 use Livewire\Component;
 
 new class extends Component {
@@ -10,6 +11,11 @@ new class extends Component {
     public function mount(Campaign $campaign): void
     {
         abort_unless($campaign->status() === CampaignStatus::Sent, 404);
+    }
+
+    public function render(): View
+    {
+        return $this->view()->title($this->campaign->subject);
     }
 };
 ?>
