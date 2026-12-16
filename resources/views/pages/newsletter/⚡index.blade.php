@@ -22,17 +22,24 @@ new #[Title('Newsletter archive')] class extends Component {
 };
 ?>
 
-<section>
-    <h1>{{ __('Newsletter archive') }}</h1>
+<section class="max-w-280 mx-auto w-full">
+    <h1
+        class="font-display text-ink mb-6 text-[clamp(1.5rem,1.1rem+1.6vw,2.1rem)] font-semibold leading-tight tracking-[-0.01em]">
+        {{ __('Newsletter archive') }}
+    </h1>
 
     @if ($this->campaigns->isNotEmpty())
-        <ul>
+        <ul role="list"
+            class="bg-panel border-edge divide-edge divide-y rounded-[14px] border shadow-[inset_0_1px_0_0_var(--color-edge-top)]">
             @foreach ($this->campaigns as $campaign)
-                <li wire:key="campaign-{{ $campaign->id }}">
-                    <a href="{{ route('newsletter.show', $campaign) }}" wire:navigate>
+                <li wire:key="campaign-{{ $campaign->id }}"
+                    class="relative flex flex-col gap-1 px-6 py-4 sm:flex-row sm:items-center sm:justify-between sm:gap-6">
+                    <a href="{{ route('newsletter.show', $campaign) }}" wire:navigate
+                        class="text-ink hover:text-violet-text wrap-anywhere font-medium after:absolute after:inset-0">
                         {{ $campaign->subject }}
                     </a>
-                    <time datetime="{{ $campaign->sent_at->toDateString() }}">
+                    <time datetime="{{ $campaign->sent_at->toDateString() }}"
+                        class="text-muted shrink-0 text-sm tabular-nums">
                         {{ $campaign->sent_at->format('F j, Y') }}
                     </time>
                 </li>
