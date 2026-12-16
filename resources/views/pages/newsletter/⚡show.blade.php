@@ -20,12 +20,22 @@ new class extends Component {
 };
 ?>
 
-<article>
+<article class="max-w-184 mx-auto w-full">
     <a href="{{ route('newsletter.index') }}" wire:navigate class="text-violet-text text-sm font-semibold">
         <span aria-hidden="true">←</span> {{ __('Newsletter archive') }}
     </a>
 
-    <h1>{{ $campaign->subject }}</h1>
+    <h1
+        class="font-display text-ink mt-6 text-balance text-[clamp(1.75rem,1.2rem+2vw,2.5rem)] font-semibold leading-tight">
+        {{ $campaign->subject }}
+    </h1>
+
+    <p class="text-muted mb-8 mt-2 text-sm">
+        {{ __('Sent') }}
+        <time datetime="{{ $campaign->sent_at->toDateString() }}">
+            {{ $campaign->sent_at->format('F j, Y') }}
+        </time>
+    </p>
 
     @foreach ($campaign->archiveSections() as $section)
         @switch($section['kind'])

@@ -52,12 +52,14 @@ test('members can read a sent campaign without subscriber links', function (): v
     $campaign = Campaign::factory()->sent()->create([
         'subject' => 'Summer update',
         'body_markdown' => 'Our **new server** is online.',
+        'sent_at' => '2026-07-05',
     ]);
 
     actingAs($member)
         ->get(route('newsletter.show', $campaign))
         ->assertOk()
         ->assertSee('Summer update')
+        ->assertSeeText('July 5, 2026')
         ->assertSeeHtml('<strong>new server</strong>')
         ->assertDontSee('/unsubscribe/')
         ->assertDontSee("/campaigns/{$campaign->id}/view/");
