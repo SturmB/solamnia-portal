@@ -51,21 +51,44 @@ test('the Admin cannot leave Solamnia', function (): void {
     $this->assertAuthenticatedAs($admin);
 });
 
-test('user can delete their account', function (): void {
-    $user = User::factory()->create();
+test('a Member can leave Solamnia', function (): void {
+    $this->mock(LdapConnection::class, function (MockInterface $mock): void {
+        $mock->shouldReceive('bind')->once()->andReturnTrue();
+    });
 
-    $this->actingAs($user);
+    Http::fake([
+        'lldap/auth/simple/login' => Http::response([
+            'token' => 'jwt-abc',
+        ]),
+        'lldap/api/graphql' => Http::response([
+            'data' => [
+                'deleteUser' => ['ok' => true],
+            ],
+        ]),
+        'api.pushover.net/*' => Http::response(),
+    ]);
 
-    $response = Livewire::test('pages::settings.delete-user-modal')
-        ->set('password', 'password')
-        ->call('deleteUser');
+    $member = User::factory()->sso()->create();
 
-    $response
+    $subscriber = Subscriber::factory()->create([
+        'email' => $member->email,
+    ]);
+
+    $member->notify(new MediaServerInviteComing);
+    $notification = $member->notifications()->sole();
+
+    $this->actingAs($member);
+
+    Livewire::test('pages::settings.delete-user-modal')
+        ->set('password', 'correct horse battery staple')
+        ->call('deleteUser')
         ->assertHasNoErrors()
-        ->assertRedirect('/');
+        ->assertRedirectToRoute('home');
 
-    expect($user->fresh())->toBeNull();
-    expect(auth()->check())->toBeFalse();
+    $this->assertModelMissing($member);
+    $this->assertModelMissing($subscriber);
+    $this->assertModelMissing($notification);
+    $this->assertGuest();
 });
 
 test('a wrong current password prevents a Member from leaving Solamnia', function (): void {
