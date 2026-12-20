@@ -23,6 +23,14 @@ test('profile page is displayed', function (): void {
     $this->get(route('profile.edit'))->assertOk();
 });
 
+test('the Admin is not offered the option to leave', function (): void {
+    $this->actingAs(User::factory()->admin()->create(['username' => 'admin']))
+        ->get(route('profile.edit'))
+        ->assertOk()
+        ->assertDontSee('Delete account')
+        ->assertDontSee('Leave Solamnia');
+});
+
 test('user can delete their account', function (): void {
     $user = User::factory()->create();
 
