@@ -11,6 +11,18 @@ use Livewire\Features\SupportLockedProperties\CannotUpdateLockedPropertyExceptio
 use Livewire\Livewire;
 use Mockery\MockInterface;
 
+/**
+ * @param  array<string, mixed>  $response
+ */
+function fakeLldapDeletion(array $response): void
+{
+    Http::fake([
+        'lldap/auth/simple/login' => Http::response(['token' => 'jwt-abc']),
+        'lldap/api/graphql' => Http::response($response),
+        'api.pushover.net/*' => Http::response(),
+    ]);
+}
+
 beforeEach(function (): void {
     Http::preventStrayRequests();
 
@@ -56,16 +68,8 @@ test('a Member can leave Solamnia', function (): void {
         $mock->shouldReceive('bind')->once()->andReturnTrue();
     });
 
-    Http::fake([
-        'lldap/auth/simple/login' => Http::response([
-            'token' => 'jwt-abc',
-        ]),
-        'lldap/api/graphql' => Http::response([
-            'data' => [
-                'deleteUser' => ['ok' => true],
-            ],
-        ]),
-        'api.pushover.net/*' => Http::response(),
+    fakeLldapDeletion([
+        'data' => ['deleteUser' => ['ok' => true]],
     ]);
 
     $member = User::factory()->sso()->create();
@@ -147,16 +151,8 @@ test('an LLDAP deletion failure leaves the Membership intact', function (): void
         $mock->shouldReceive('bind')->once()->andReturnTrue();
     });
 
-    Http::fake([
-        'lldap/auth/simple/login' => Http::response([
-            'token' => 'jwt-abc',
-        ]),
-        'lldap/api/graphql' => Http::response([
-            'errors' => [
-                ['message' => 'Insufficient permissions'],
-            ],
-        ]),
-        'api.pushover.net/*' => Http::response(),
+    fakeLldapDeletion([
+        'errors' => [['message' => 'Insufficient permissions']],
     ]);
 
     $member = User::factory()->sso()->create();
