@@ -1,11 +1,13 @@
 <?php
 
 use App\Models\User;
+use App\Services\LdapConnection;
 use Illuminate\Http\Client\Request;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Str;
 use Livewire\Features\SupportLockedProperties\CannotUpdateLockedPropertyException;
 use Livewire\Livewire;
+use Mockery\MockInterface;
 
 beforeEach(function (): void {
     Http::preventStrayRequests();
@@ -62,18 +64,30 @@ test('user can delete their account', function (): void {
     expect(auth()->check())->toBeFalse();
 });
 
-test('correct password must be provided to delete account', function (): void {
-    $user = User::factory()->create();
+test('a wrong current password prevents a Member from leaving Solamnia', function (): void {
+    Http::fake([
+        'lldap/*' => Http::response(),
+        'api.pushover.net/*' => Http::response(),
+    ]);
 
-    $this->actingAs($user);
+    $this->mock(LdapConnection::class, function (MockInterface $mock): void {
+        $mock->shouldReceive('bind')->once()->andReturnFalse();
+        $mock->shouldReceive('errno')->andReturn(49);
+    });
 
-    $response = Livewire::test('pages::settings.delete-user-modal')
-        ->set('password', 'wrong-password')
-        ->call('deleteUser');
+    $member = User::factory()->sso()->create();
 
-    $response->assertHasErrors(['password']);
+    $this->actingAs($member);
 
-    expect($user->fresh())->not->toBeNull();
+    Livewire::test('pages::settings.delete-user-modal')
+        ->set('password', 'incorrect horse battery staple')
+        ->call('deleteUser')
+        ->assertHasErrors('password')
+        ->assertSet('password', '');
+
+    $this->assertModelExists($member);
+    $this->assertAuthenticatedAs($member);
+    Http::assertNothingSent();
 });
 
 test('a passwordless member is not offered account deletion', function (): void {
