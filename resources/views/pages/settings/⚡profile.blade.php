@@ -136,7 +136,7 @@ new #[Title('Profile settings')] class extends Component {
         {{-- @chisel-email-verification --}}
         @if ($this->showDeleteUser)
             {{-- @end-chisel-email-verification --}}
-            @if (auth()->user()->hasLocalPassword())
+            @if (auth()->user()->canLeaveSolamnia())
                 <livewire:pages::settings.delete-user-form />
             @endif
             {{-- @chisel-email-verification --}}
