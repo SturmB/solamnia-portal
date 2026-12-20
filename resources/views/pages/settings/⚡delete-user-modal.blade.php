@@ -5,6 +5,7 @@ use App\Livewire\Actions\Logout;
 use App\Models\Subscriber;
 use App\Rules\CurrentLldapPassword;
 use App\Services\Lldap;
+use App\Services\Pushover;
 use Illuminate\Support\Facades\DB;
 use Livewire\Component;
 
@@ -14,7 +15,7 @@ new class extends Component {
     /**
      * Delete the currently authenticated user.
      */
-    public function deleteUser(Logout $logout, Lldap $lldap): void
+    public function deleteUser(Logout $logout, Lldap $lldap, Pushover $pushover): void
     {
         $member = auth()->user();
 
@@ -47,6 +48,8 @@ new class extends Component {
 
             $member->delete();
         });
+
+        $pushover->send('Member left Solamnia', "{$member->name} ({$member->email}) left — remove their Plex share.");
 
         $this->redirect('/', navigate: true);
     }
