@@ -1,6 +1,8 @@
 <?php
 
+use App\Models\Subscriber;
 use App\Models\User;
+use App\Notifications\MediaServerInviteComing;
 use App\Services\LdapConnection;
 use Illuminate\Http\Client\Request;
 use Illuminate\Support\Facades\Http;
@@ -16,6 +18,8 @@ beforeEach(function (): void {
         'services.lldap.base_url' => 'http://lldap',
         'services.lldap.username' => 'solamnia-portal-svc',
         'services.lldap.password' => 'svc-secret',
+        'services.pushover.token' => 'test-token',
+        'services.pushover.user' => 'test-user',
     ]);
 });
 
@@ -97,6 +101,53 @@ test('a passwordless member is not offered account deletion', function (): void 
         ->get(route('profile.edit'))
         ->assertOk()
         ->assertDontSee(__('Delete account'));
+});
+
+test('an LLDAP deletion failure leaves the Membership intact', function (): void {
+    $this->mock(LdapConnection::class, function (MockInterface $mock): void {
+        $mock->shouldReceive('bind')->once()->andReturnTrue();
+    });
+
+    Http::fake([
+        'lldap/auth/simple/login' => Http::response([
+            'token' => 'jwt-abc',
+        ]),
+        'lldap/api/graphql' => Http::response([
+            'errors' => [
+                ['message' => 'Insufficient permissions'],
+            ],
+        ]),
+        'api.pushover.net/*' => Http::response(),
+    ]);
+
+    $member = User::factory()->sso()->create();
+
+    $subscriber = Subscriber::factory()->create([
+        'email' => $member->email,
+    ]);
+
+    $member->notify(new MediaServerInviteComing);
+    $notification = $member->notifications()->sole();
+
+    $this->actingAs($member);
+
+    Livewire::test('pages::settings.delete-user-modal')
+        ->set('password', 'correct horse battery staple')
+        ->call('deleteUser')
+        ->assertHasErrors('password')
+        ->assertSet('password', '');
+
+    $this->assertModelExists($member);
+    $this->assertModelExists($subscriber);
+    $this->assertModelExists($notification);
+    $this->assertAuthenticatedAs($member);
+
+    Http::assertSent(fn (Request $request): bool => Str::endsWith($request->url(), '/api/graphql')
+        && Str::contains($request['query'], 'deleteUser')
+    );
+
+    Http::assertNotSent(fn (Request $request): bool => Str::contains($request->url(), 'api.pushover.net')
+    );
 });
 
 test("a member's new display name is saved to LLDAP and the portal", function (): void {
