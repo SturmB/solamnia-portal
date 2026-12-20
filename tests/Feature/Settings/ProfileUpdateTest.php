@@ -31,6 +31,20 @@ test('the Admin is not offered the option to leave', function (): void {
         ->assertDontSee('Leave Solamnia');
 });
 
+test('the Admin cannot leave Solamnia', function (): void {
+    $admin = User::factory()->admin()->create(['username' => 'admin']);
+
+    $this->actingAs($admin);
+
+    Livewire::test('pages::settings.delete-user-modal')
+        ->set('password', 'password')
+        ->call('deleteUser')
+        ->assertForbidden();
+
+    $this->assertModelExists($admin);
+    $this->assertAuthenticatedAs($admin);
+});
+
 test('user can delete their account', function (): void {
     $user = User::factory()->create();
 
