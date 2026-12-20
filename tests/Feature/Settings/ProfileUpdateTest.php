@@ -96,6 +96,10 @@ test('a Member can leave Solamnia', function (): void {
     $this->assertModelMissing($notification);
     $this->assertModelMissing($passkey);
     $this->assertGuest();
+
+    Http::assertSent(fn (Request $request): bool => $request->url() === 'https://api.pushover.net/1/messages.json'
+        && $request['message'] === "{$member->name} ({$member->email}) left — remove their Plex share."
+    );
 });
 
 test('a wrong current password prevents a Member from leaving Solamnia', function (): void {
