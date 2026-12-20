@@ -24,6 +24,27 @@ function autheliaUser(array $overrides = []): OidcUser
     ]);
 }
 
+/**
+ * @param  list<array{id: string, email: string}>  $users
+ */
+function fakeLldapUsers(array $users): void
+{
+    Http::preventStrayRequests();
+
+    config([
+        'services.lldap.base_url' => 'https://lldap',
+        'services.lldap.username' => 'solamnia-portal-svc',
+        'services.lldap.password' => 'svc-secret',
+    ]);
+
+    Http::fake([
+        'lldap/auth/simple/login' => Http::response(['token' => 'jwt-abc']),
+        'lldap/api/graphql' => Http::response([
+            'data' => ['users' => $users],
+        ]),
+    ]);
+}
+
 test('an existing account is bound by email on first sso login', function (): void {
     $admin = User::factory()->admin()->create([
         'email' => 'admin@example.com',
@@ -92,20 +113,7 @@ test('a login without an email claim is refused and creates nothing', function (
 ]);
 
 test('a former Member cannot return through stale SSO claims', function (): void {
-    Http::preventStrayRequests();
-
-    config([
-        'services.lldap.base_url' => 'https://lldap',
-        'services.lldap.username' => 'solamnia-portal-svc',
-        'services.lldap.password' => 'svc-secret',
-    ]);
-
-    Http::fake([
-        'lldap/auth/simple/login' => Http::response(['token' => 'jwt-abc']),
-        'lldap/api/graphql' => Http::response([
-            'data' => ['users' => []],
-        ]),
-    ]);
+    fakeLldapUsers([]);
 
     Socialite::fake('authelia', autheliaUser());
 
@@ -117,6 +125,10 @@ test('a former Member cannot return through stale SSO claims', function (): void
 });
 
 test('an unknown person in the members group is created just in time', function (): void {
+    fakeLldapUsers([
+        ['id' => 'testmember', 'email' => 'member@example.com'],
+    ]);
+
     Socialite::fake('authelia', autheliaUser());
 
     $response = $this->get(route('auth.callback'));
@@ -133,6 +145,10 @@ test('an unknown person in the members group is created just in time', function 
 });
 
 test('a just-in-time member stores the email lowercased', function (): void {
+    fakeLldapUsers([
+        ['id' => 'testmember', 'email' => 'member@example.com'],
+    ]);
+
     Socialite::fake('authelia', autheliaUser([
         'email' => 'Member@Example.com',
     ]));
