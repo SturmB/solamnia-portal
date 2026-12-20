@@ -2,8 +2,10 @@
 
 use App\Exceptions\LldapException;
 use App\Livewire\Actions\Logout;
+use App\Models\Subscriber;
 use App\Rules\CurrentLldapPassword;
 use App\Services\Lldap;
+use Illuminate\Support\Facades\DB;
 use Livewire\Component;
 
 new class extends Component {
@@ -36,7 +38,15 @@ new class extends Component {
             return;
         }
 
-        tap($member, $logout(...))->delete();
+        $logout();
+
+        DB::transaction(function () use ($member): void {
+            $member->notifications()->delete();
+
+            Subscriber::where('email', $member->email)->delete();
+
+            $member->delete();
+        });
 
         $this->redirect('/', navigate: true);
     }
