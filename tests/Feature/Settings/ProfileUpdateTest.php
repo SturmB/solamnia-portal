@@ -97,6 +97,10 @@ test('a Member can leave Solamnia', function (): void {
     $this->assertModelMissing($passkey);
     $this->assertGuest();
 
+    Http::assertSent(fn (Request $request): bool => Str::endsWith($request->url(), '/api/graphql')
+        && Str::contains($request['query'], 'deleteUser')
+        && $request['variables']['userId'] === $member->username
+    );
     Http::assertSent(fn (Request $request): bool => $request->url() === 'https://api.pushover.net/1/messages.json'
         && $request['message'] === "{$member->name} ({$member->email}) left — remove their Plex share."
     );
