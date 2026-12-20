@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Exceptions\LldapException;
 use App\Models\User;
 use App\Services\Lldap;
 use Illuminate\Http\RedirectResponse;
@@ -59,7 +60,14 @@ class SsoCallbackController extends Controller
 
         if (! $member->exists) {
             $username = $claims->preferred_username ?? abort(403);
-            $directoryUser = $lldap->findUser($username);
+
+            try {
+                $directoryUser = $lldap->findUser($username);
+            } catch (LldapException $e) {
+                report($e);
+
+                abort(503, __('We could not verify your membership. Please try again in a few minutes.'));
+            }
 
             abort_if(
                 $directoryUser === null || Str::lower($directoryUser['email']) !== $email,
