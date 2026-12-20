@@ -1,6 +1,7 @@
 <?php
 
 use App\Models\User;
+use Illuminate\Support\Facades\Http;
 use Laravel\Socialite\Socialite;
 use Laravel\Socialite\Two\User as OidcUser;
 
@@ -89,6 +90,31 @@ test('a login without an email claim is refused and creates nothing', function (
     'claim missing' => [null],
     'claim empty' => [''],
 ]);
+
+test('a former Member cannot return through stale SSO claims', function (): void {
+    Http::preventStrayRequests();
+
+    config([
+        'services.lldap.base_url' => 'https://lldap',
+        'services.lldap.username' => 'solamnia-portal-svc',
+        'services.lldap.password' => 'svc-secret',
+    ]);
+
+    Http::fake([
+        'lldap/auth/simple/login' => Http::response(['token' => 'jwt-abc']),
+        'lldap/api/graphql' => Http::response([
+            'data' => ['users' => []],
+        ]),
+    ]);
+
+    Socialite::fake('authelia', autheliaUser());
+
+    $this->get(route('auth.callback'))
+        ->assertForbidden();
+
+    $this->assertGuest();
+    $this->assertDatabaseCount('users', 0);
+});
 
 test('an unknown person in the members group is created just in time', function (): void {
     Socialite::fake('authelia', autheliaUser());
