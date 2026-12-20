@@ -132,12 +132,13 @@ test('a wrong current password prevents a Member from leaving Solamnia', functio
     Http::assertNothingSent();
 });
 
-test('a passwordless member is not offered account deletion', function (): void {
+test('a Member is offered the option to leave Solamnia', function (): void {
     $member = User::factory()->sso()->create();
 
     $this->actingAs($member)
         ->get(route('profile.edit'))
         ->assertOk()
+        ->assertSee('Leave Solamnia')
         ->assertDontSee(__('Delete account'));
 });
 
