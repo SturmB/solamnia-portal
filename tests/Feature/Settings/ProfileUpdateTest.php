@@ -70,6 +70,12 @@ test('a Member can leave Solamnia', function (): void {
 
     $member = User::factory()->sso()->create();
 
+    $passkey = $member->passkeys()->create([
+        'name' => 'Test passkey',
+        'credential_id' => 'test-credential',
+        'credential' => [],
+    ]);
+
     $subscriber = Subscriber::factory()->create([
         'email' => $member->email,
     ]);
@@ -88,6 +94,7 @@ test('a Member can leave Solamnia', function (): void {
     $this->assertModelMissing($member);
     $this->assertModelMissing($subscriber);
     $this->assertModelMissing($notification);
+    $this->assertModelMissing($passkey);
     $this->assertGuest();
 });
 
