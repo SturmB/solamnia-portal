@@ -1,7 +1,9 @@
 <?php
 
+use App\Exceptions\LldapException;
 use App\Livewire\Actions\Logout;
 use App\Rules\CurrentLldapPassword;
+use App\Services\Lldap;
 use Livewire\Component;
 
 new class extends Component {
@@ -10,7 +12,7 @@ new class extends Component {
     /**
      * Delete the currently authenticated user.
      */
-    public function deleteUser(Logout $logout): void
+    public function deleteUser(Logout $logout, Lldap $lldap): void
     {
         $member = auth()->user();
 
@@ -22,6 +24,16 @@ new class extends Component {
             ]);
         } finally {
             $this->reset('password');
+        }
+
+        try {
+            $lldap->deleteUser($member->username);
+        } catch (LldapException $e) {
+            report($e);
+
+            $this->addError('password', __("We couldn't complete your request to leave Solamnia. Please try again in a few minutes."));
+
+            return;
         }
 
         tap($member, $logout(...))->delete();

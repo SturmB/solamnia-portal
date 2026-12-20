@@ -54,6 +54,18 @@ class Lldap
         );
     }
 
+    public function deleteUser(string $id): void
+    {
+        $result = $this->graphql(
+            'mutation ($userId: String!) { deleteUser(userId: $userId) { ok } }',
+            ['userId' => $id],
+        );
+
+        if (($result['deleteUser']['ok'] ?? false) !== true) {
+            throw new LldapException("LLDAP could not delete '{$id}'.");
+        }
+    }
+
     public function addUserToGroup(string $id, string $groupName): void
     {
         $this->graphql(
