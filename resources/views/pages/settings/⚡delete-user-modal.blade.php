@@ -1,13 +1,10 @@
 <?php
 
-use App\Concerns\PasswordValidationRules;
 use App\Livewire\Actions\Logout;
-use Illuminate\Support\Facades\Auth;
+use App\Rules\CurrentLldapPassword;
 use Livewire\Component;
 
 new class extends Component {
-    use PasswordValidationRules;
-
     public string $password = '';
 
     /**
@@ -15,13 +12,19 @@ new class extends Component {
      */
     public function deleteUser(Logout $logout): void
     {
-        abort_unless(auth()->user()->canLeaveSolamnia(), 403);
+        $member = auth()->user();
 
-        $this->validate([
-            'password' => $this->currentPasswordRules(),
-        ]);
+        abort_unless($member?->canLeaveSolamnia(), 403);
 
-        tap(Auth::user(), $logout(...))->delete();
+        try {
+            $this->validate([
+                'password' => ['required', 'string', new CurrentLldapPassword($member->username)],
+            ]);
+        } finally {
+            $this->reset('password');
+        }
+
+        tap($member, $logout(...))->delete();
 
         $this->redirect('/', navigate: true);
     }
