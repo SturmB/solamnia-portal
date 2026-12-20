@@ -29,14 +29,6 @@ function autheliaUser(array $overrides = []): OidcUser
  */
 function fakeLldapUsers(array $users): void
 {
-    Http::preventStrayRequests();
-
-    config([
-        'services.lldap.base_url' => 'https://lldap',
-        'services.lldap.username' => 'solamnia-portal-svc',
-        'services.lldap.password' => 'svc-secret',
-    ]);
-
     Http::fake([
         'lldap/auth/simple/login' => Http::response(['token' => 'jwt-abc']),
         'lldap/api/graphql' => Http::response([
@@ -44,6 +36,30 @@ function fakeLldapUsers(array $users): void
         ]),
     ]);
 }
+
+beforeEach(function (): void {
+    Http::preventStrayRequests();
+
+    config([
+        'services.lldap.base_url' => 'https://lldap',
+        'services.lldap.username' => 'solamnia-portal-svc',
+        'services.lldap.password' => 'svc-secret',
+    ]);
+});
+
+test('a first SSO login fails gracefully when LLDAP is unreachable', function (): void {
+    Http::fake([
+        'lldap/*' => Http::failedConnection(),
+    ]);
+
+    Socialite::fake('authelia', autheliaUser());
+
+    $this->get(route('auth.callback'))
+        ->assertServiceUnavailable();
+
+    $this->assertGuest();
+    $this->assertDatabaseCount('users', 0);
+});
 
 test('an existing account is bound by email on first sso login', function (): void {
     $admin = User::factory()->admin()->create([
