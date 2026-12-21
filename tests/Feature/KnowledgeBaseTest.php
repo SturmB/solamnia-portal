@@ -53,6 +53,26 @@ test('search finds articles by words in the title or body', function (): void {
         ->assertDontSee('Draft: Plex on the new server');
 });
 
+test('search treats underscores literally', function (): void {
+    Article::factory()->published()->forEachSequence(
+        [
+            'title' => 'Configuring my_server',
+            'body_markdown' => 'Go into the Settings (gear icon) to find configuration options.',
+        ],
+        [
+            'title' => 'Restarting your router',
+            'body_markdown' => 'The easiest way to restart your router is to simply unplug it and plug it back in after a few seconds.',
+        ],
+    )->create();
+
+    $this->actingAs(User::factory()->sso()->create());
+
+    Livewire::test('pages::kb.index')
+        ->set('search', '_')
+        ->assertSee('Configuring my_server')
+        ->assertDontSee('Restarting your router');
+});
+
 test('the count line says how many articles are shown', function (string $search, string $expected): void {
     Article::factory()->published()->create(['title' => 'Adding subtitles in Plex']);
     Article::factory()->published()->create([
