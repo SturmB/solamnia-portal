@@ -136,6 +136,17 @@ test('a login without an email claim is refused and creates nothing', function (
     'claim empty' => [''],
 ]);
 
+test('a first SSO login without a username is refused', function (): void {
+    Socialite::fake('authelia', autheliaUser([
+        'preferred_username' => null,
+    ]));
+
+    $this->get(route('auth.callback'))->assertForbidden();
+
+    $this->assertGuest();
+    $this->assertDatabaseCount('users', 0);
+});
+
 test('a former Member cannot return through stale SSO claims', function (array $users): void {
     fakeLldapUsers($users);
 
