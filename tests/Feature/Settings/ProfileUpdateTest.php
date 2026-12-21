@@ -83,6 +83,7 @@ test('a Member can leave Solamnia', function (): void {
     $subscriber = Subscriber::factory()->create([
         'email' => $member->email,
     ]);
+    $otherSubscriber = Subscriber::factory()->create();
 
     $member->notify(new MediaServerInviteComing);
     $notification = $member->notifications()->sole();
@@ -97,6 +98,7 @@ test('a Member can leave Solamnia', function (): void {
 
     $this->assertModelMissing($member);
     $this->assertModelMissing($subscriber);
+    $this->assertModelExists($otherSubscriber);
     $this->assertModelMissing($notification);
     $this->assertModelMissing($passkey);
     $this->assertGuest();
