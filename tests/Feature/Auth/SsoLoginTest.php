@@ -66,6 +66,10 @@ test('an existing account is bound by email on first sso login', function (): vo
         'email' => 'admin@example.com',
     ]);
 
+    fakeLldapUsers([
+        ['id' => 'testmember', 'email' => 'admin@example.com'],
+    ]);
+
     Socialite::fake('authelia', autheliaUser([
         'email' => 'admin@example.com',
     ]));
@@ -85,6 +89,10 @@ test('an eager shadow row from an accepted Invite is bound on first sso login', 
         'email' => 'member@example.com',
         'password' => null,
         'oidc_sub' => null,
+    ]);
+
+    fakeLldapUsers([
+        ['id' => 'testmember', 'email' => 'member@example.com'],
     ]);
 
     Socialite::fake('authelia', autheliaUser(['email' => $claimedEmail]));

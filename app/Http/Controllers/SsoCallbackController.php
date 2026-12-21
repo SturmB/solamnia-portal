@@ -58,7 +58,7 @@ class SsoCallbackController extends Controller
             __('This email address already belongs to another Member. Contact the Admin.'),
         );
 
-        if (! $member->exists) {
+        if ($member->oidc_sub === null) {
             $username = $claims->preferred_username ?? abort(403);
 
             try {
@@ -74,7 +74,9 @@ class SsoCallbackController extends Controller
                 403,
                 __('You are not a Member of the portal. Contact the Admin.'),
             );
+        }
 
+        if (! $member->exists) {
             // Stamped, not confirmed: the address was asserted by the Admin in
             // the directory, a stronger claim than a self-service loop.
             $member->email_verified_at = now();
