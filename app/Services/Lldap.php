@@ -54,6 +54,16 @@ class Lldap
         );
     }
 
+    public function deleteUser(string $id): void
+    {
+        $result = $this->graphql(
+            'mutation ($userId: String!) { deleteUser(userId: $userId) { ok } }',
+            ['userId' => $id],
+        );
+
+        throw_if(($result['deleteUser']['ok'] ?? false) !== true, new LldapException("LLDAP could not delete '{$id}'."));
+    }
+
     public function addUserToGroup(string $id, string $groupName): void
     {
         $this->graphql(
@@ -138,7 +148,15 @@ class Lldap
             throw new LldapException(implode('; ', array_column($errors, 'message')));
         }
 
-        return $response->json('data');
+        $data = $response->json('data');
+
+        throw_unless(
+            is_array($data),
+            LldapException::class,
+            __('LLDAP returned an invalid GraphQL response.'),
+        );
+
+        return $data;
     }
 
     private function token(): string
@@ -150,7 +168,15 @@ class Lldap
             ]),
         );
 
-        return $response->json('token');
+        $token = $response->json('token');
+
+        throw_if(
+            ! is_string($token) || trim($token) === '',
+            LldapException::class,
+            __('LLDAP returned an invalid authentication token.'),
+        );
+
+        return $token;
     }
 
     /**

@@ -1,6 +1,7 @@
 <?php
 
 use App\Models\User;
+use Illuminate\Support\Facades\Http;
 use Laravel\Socialite\Socialite;
 use Laravel\Socialite\Two\User as OidcUser;
 
@@ -23,9 +24,50 @@ function autheliaUser(array $overrides = []): OidcUser
     ]);
 }
 
+/**
+ * @param  list<array{id: string, email: string}>  $users
+ */
+function fakeLldapUsers(array $users): void
+{
+    Http::fake([
+        'lldap/auth/simple/login' => Http::response(['token' => 'jwt-abc']),
+        'lldap/api/graphql' => Http::response([
+            'data' => ['users' => $users],
+        ]),
+    ]);
+}
+
+beforeEach(function (): void {
+    Http::preventStrayRequests();
+
+    config([
+        'services.lldap.base_url' => 'https://lldap',
+        'services.lldap.username' => 'solamnia-portal-svc',
+        'services.lldap.password' => 'svc-secret',
+    ]);
+});
+
+test('a first SSO login fails gracefully when LLDAP is unreachable', function (): void {
+    Http::fake([
+        'lldap/*' => Http::failedConnection(),
+    ]);
+
+    Socialite::fake('authelia', autheliaUser());
+
+    $this->get(route('auth.callback'))
+        ->assertServiceUnavailable();
+
+    $this->assertGuest();
+    $this->assertDatabaseCount('users', 0);
+});
+
 test('an existing account is bound by email on first sso login', function (): void {
     $admin = User::factory()->admin()->create([
         'email' => 'admin@example.com',
+    ]);
+
+    fakeLldapUsers([
+        ['id' => 'testmember', 'email' => 'admin@example.com'],
     ]);
 
     Socialite::fake('authelia', autheliaUser([
@@ -47,6 +89,10 @@ test('an eager shadow row from an accepted Invite is bound on first sso login', 
         'email' => 'member@example.com',
         'password' => null,
         'oidc_sub' => null,
+    ]);
+
+    fakeLldapUsers([
+        ['id' => 'testmember', 'email' => 'member@example.com'],
     ]);
 
     Socialite::fake('authelia', autheliaUser(['email' => $claimedEmail]));
@@ -90,7 +136,60 @@ test('a login without an email claim is refused and creates nothing', function (
     'claim empty' => [''],
 ]);
 
+test('a first SSO login without a username is refused', function (): void {
+    Socialite::fake('authelia', autheliaUser([
+        'preferred_username' => null,
+    ]));
+
+    $this->get(route('auth.callback'))->assertForbidden();
+
+    $this->assertGuest();
+    $this->assertDatabaseCount('users', 0);
+});
+
+test('a former Member cannot return through stale SSO claims', function (array $users): void {
+    fakeLldapUsers($users);
+
+    Socialite::fake('authelia', autheliaUser());
+
+    $this->get(route('auth.callback'))
+        ->assertForbidden();
+
+    $this->assertGuest();
+    $this->assertDatabaseCount('users', 0);
+})->with([
+    'identity deleted' => [
+        [],
+    ],
+    'username reused' => [
+        [['id' => 'testmember', 'email' => 'someone-else@example.com']],
+    ],
+]);
+
+test('stale SSO claims cannot bind to a newly invited Member', function (): void {
+    $member = User::factory()->create([
+        'email' => 'member@example.com',
+        'password' => null,
+        'oidc_sub' => null,
+    ]);
+
+    fakeLldapUsers([]);
+
+    Socialite::fake('authelia', autheliaUser());
+
+    $this->get(route('auth.callback'))
+        ->assertForbidden();
+
+    $this->assertGuest();
+
+    expect($member->fresh()->oidc_sub)->toBeNull();
+});
+
 test('an unknown person in the members group is created just in time', function (): void {
+    fakeLldapUsers([
+        ['id' => 'testmember', 'email' => 'member@example.com'],
+    ]);
+
     Socialite::fake('authelia', autheliaUser());
 
     $response = $this->get(route('auth.callback'));
@@ -107,6 +206,10 @@ test('an unknown person in the members group is created just in time', function 
 });
 
 test('a just-in-time member stores the email lowercased', function (): void {
+    fakeLldapUsers([
+        ['id' => 'testmember', 'email' => 'member@example.com'],
+    ]);
+
     Socialite::fake('authelia', autheliaUser([
         'email' => 'Member@Example.com',
     ]));

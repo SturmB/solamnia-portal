@@ -2,7 +2,9 @@
 
 namespace App\Http\Controllers;
 
+use App\Exceptions\LldapException;
 use App\Models\User;
+use App\Services\Lldap;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Str;
@@ -18,7 +20,7 @@ class SsoCallbackController extends Controller
      * shadow of that identity, bound by the OIDC subject claim (ADR-0004).
      * Authorization stays local: is_admin is never written from a claim.
      */
-    public function __invoke(): RedirectResponse
+    public function __invoke(Lldap $lldap): RedirectResponse
     {
         try {
             $claims = Socialite::driver('authelia')->user();
@@ -55,6 +57,24 @@ class SsoCallbackController extends Controller
             403,
             __('This email address already belongs to another Member. Contact the Admin.'),
         );
+
+        if ($member->oidc_sub === null) {
+            $username = $claims->preferred_username ?? abort(403);
+
+            try {
+                $directoryUser = $lldap->findUser($username);
+            } catch (LldapException $e) {
+                report($e);
+
+                abort(503, __('We could not verify your membership. Please try again in a few minutes.'));
+            }
+
+            abort_if(
+                $directoryUser === null || Str::lower($directoryUser['email']) !== $email,
+                403,
+                __('You are not a Member of the portal. Contact the Admin.'),
+            );
+        }
 
         if (! $member->exists) {
             // Stamped, not confirmed: the address was asserted by the Admin in

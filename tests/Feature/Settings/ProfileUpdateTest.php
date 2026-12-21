@@ -1,11 +1,27 @@
 <?php
 
+use App\Models\Subscriber;
 use App\Models\User;
+use App\Notifications\MediaServerInviteComing;
+use App\Services\LdapConnection;
 use Illuminate\Http\Client\Request;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Str;
 use Livewire\Features\SupportLockedProperties\CannotUpdateLockedPropertyException;
 use Livewire\Livewire;
+use Mockery\MockInterface;
+
+/**
+ * @param  array<string, mixed>  $response
+ */
+function fakeLldapDeletion(array $response): void
+{
+    Http::fake([
+        'lldap/auth/simple/login' => Http::response(['token' => 'jwt-abc']),
+        'lldap/api/graphql' => Http::response($response),
+        'api.pushover.net/*' => Http::response(),
+    ]);
+}
 
 beforeEach(function (): void {
     Http::preventStrayRequests();
@@ -14,6 +30,8 @@ beforeEach(function (): void {
         'services.lldap.base_url' => 'http://lldap',
         'services.lldap.username' => 'solamnia-portal-svc',
         'services.lldap.password' => 'svc-secret',
+        'services.pushover.token' => 'test-token',
+        'services.pushover.user' => 'test-user',
     ]);
 });
 
@@ -23,45 +41,171 @@ test('profile page is displayed', function (): void {
     $this->get(route('profile.edit'))->assertOk();
 });
 
-test('user can delete their account', function (): void {
-    $user = User::factory()->create();
-
-    $this->actingAs($user);
-
-    $response = Livewire::test('pages::settings.delete-user-modal')
-        ->set('password', 'password')
-        ->call('deleteUser');
-
-    $response
-        ->assertHasNoErrors()
-        ->assertRedirect('/');
-
-    expect($user->fresh())->toBeNull();
-    expect(auth()->check())->toBeFalse();
-});
-
-test('correct password must be provided to delete account', function (): void {
-    $user = User::factory()->create();
-
-    $this->actingAs($user);
-
-    $response = Livewire::test('pages::settings.delete-user-modal')
-        ->set('password', 'wrong-password')
-        ->call('deleteUser');
-
-    $response->assertHasErrors(['password']);
-
-    expect($user->fresh())->not->toBeNull();
-});
-
-test('a passwordless member is not offered account deletion', function (): void {
-    $member = User::factory()->sso()->create();
-
-    $this->actingAs($member)
+test('the Admin is not offered the option to leave', function (): void {
+    $html = $this->actingAs(User::factory()->admin()->create(['username' => 'admin']))
         ->get(route('profile.edit'))
         ->assertOk()
-        ->assertDontSee(__('Delete account'));
+        ->getContent();
+
+    expect(Str::squish($html))
+        ->not->toContain('Delete account')
+        ->not->toContain('Leave Solamnia');
 });
+
+test('ineligible users cannot leave Solamnia', function (array $attributes): void {
+    $user = User::factory()->create($attributes);
+
+    $this->actingAs($user);
+
+    Livewire::test('pages::settings.delete-user-modal')
+        ->set('password', 'password')
+        ->call('deleteUser')
+        ->assertForbidden();
+
+    $this->assertModelExists($user);
+    $this->assertAuthenticatedAs($user);
+})->with([
+    'Admin with an LLDAP identity' => [['is_admin' => true, 'username' => 'admin']],
+    'non-Admin without an LLDAP identity' => [['is_admin' => false, 'username' => null]],
+]);
+
+test('a Member can leave Solamnia', function (): void {
+    $this->mock(LdapConnection::class, function (MockInterface $mock): void {
+        $mock->shouldReceive('bind')->once()->andReturnTrue();
+    });
+
+    fakeLldapDeletion([
+        'data' => ['deleteUser' => ['ok' => true]],
+    ]);
+
+    $member = User::factory()->sso()->create();
+
+    $passkey = $member->passkeys()->create([
+        'name' => 'Test passkey',
+        'credential_id' => 'test-credential',
+        'credential' => [],
+    ]);
+
+    $subscriber = Subscriber::factory()->create([
+        'email' => $member->email,
+    ]);
+    $otherSubscriber = Subscriber::factory()->create();
+
+    $member->notify(new MediaServerInviteComing);
+    $notification = $member->notifications()->sole();
+
+    $this->actingAs($member);
+
+    Livewire::test('pages::settings.delete-user-modal')
+        ->set('password', 'correct horse battery staple')
+        ->call('deleteUser')
+        ->assertHasNoErrors()
+        ->assertRedirectToRoute('home');
+
+    $this->assertModelMissing($member);
+    $this->assertModelMissing($subscriber);
+    $this->assertModelExists($otherSubscriber);
+    $this->assertModelMissing($notification);
+    $this->assertModelMissing($passkey);
+    $this->assertGuest();
+
+    Http::assertSent(fn (Request $request): bool => Str::endsWith($request->url(), '/api/graphql')
+        && Str::contains($request['query'], 'deleteUser')
+        && $request['variables']['userId'] === $member->username
+    );
+    Http::assertSent(fn (Request $request): bool => $request->url() === 'https://api.pushover.net/1/messages.json'
+        && $request['message'] === "{$member->name} ({$member->email}) left — remove their Plex share."
+    );
+});
+
+test('a wrong current password prevents a Member from leaving Solamnia', function (): void {
+    Http::fake([
+        'lldap/*' => Http::response(),
+        'api.pushover.net/*' => Http::response(),
+    ]);
+
+    $this->mock(LdapConnection::class, function (MockInterface $mock): void {
+        $mock->shouldReceive('bind')->once()->andReturnFalse();
+        $mock->shouldReceive('errno')->andReturn(49);
+    });
+
+    $member = User::factory()->sso()->create();
+
+    $this->actingAs($member);
+
+    Livewire::test('pages::settings.delete-user-modal')
+        ->set('password', 'incorrect horse battery staple')
+        ->call('deleteUser')
+        ->assertHasErrors('password')
+        ->assertSet('password', '');
+
+    $this->assertModelExists($member);
+    $this->assertAuthenticatedAs($member);
+    Http::assertNothingSent();
+});
+
+test('a Member is offered the option to leave Solamnia', function (): void {
+    $html = $this->actingAs(User::factory()->sso()->create())
+        ->get(route('profile.edit'))
+        ->assertOk()
+        ->getContent();
+
+    expect(Str::squish($html))
+        ->toContain('Leave Solamnia')
+        ->not->toContain('Delete account');
+});
+
+test('an LLDAP deletion failure leaves the Membership intact', function (array $response): void {
+    $this->mock(LdapConnection::class, function (MockInterface $mock): void {
+        $mock->shouldReceive('bind')->once()->andReturnTrue();
+    });
+
+    fakeLldapDeletion($response);
+
+    $member = User::factory()->sso()->create();
+
+    $subscriber = Subscriber::factory()->create([
+        'email' => $member->email,
+    ]);
+
+    $member->notify(new MediaServerInviteComing);
+    $notification = $member->notifications()->sole();
+
+    $this->actingAs($member);
+
+    Livewire::test('pages::settings.delete-user-modal')
+        ->set('password', 'correct horse battery staple')
+        ->call('deleteUser')
+        ->assertHasErrors('leaving')
+        ->assertHasNoErrors('password')
+        ->assertSeeText('Please try again in a few minutes.')
+        ->assertSet('password', '');
+
+    $this->assertModelExists($member);
+    $this->assertModelExists($subscriber);
+    $this->assertModelExists($notification);
+    $this->assertAuthenticatedAs($member);
+
+    Http::assertSent(fn (Request $request): bool => Str::endsWith($request->url(), '/api/graphql')
+        && Str::contains($request['query'], 'deleteUser')
+    );
+
+    Http::assertNotSent(fn (Request $request): bool => Str::contains($request->url(), 'api.pushover.net')
+    );
+})->with([
+    'GraphQL error' => [
+        ['errors' => [['message' => 'Insufficient permissions']]],
+    ],
+    'deletion refused' => [
+        ['data' => ['deleteUser' => ['ok' => false]]],
+    ],
+    'missing confirmation' => [
+        ['data' => ['deleteUser' => []]],
+    ],
+    'missing data' => [
+        [],
+    ],
+]);
 
 test("a member's new display name is saved to LLDAP and the portal", function (): void {
     $member = User::factory()->sso()->create(['username' => 'brightblade']);

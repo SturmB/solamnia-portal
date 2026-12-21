@@ -76,4 +76,9 @@ class User extends Authenticatable implements FilamentUser, PasskeyUser
     {
         return $this->username !== null;
     }
+
+    public function canLeaveSolamnia(): bool
+    {
+        return ! $this->is_admin && $this->hasLldapIdentity();
+    }
 }
