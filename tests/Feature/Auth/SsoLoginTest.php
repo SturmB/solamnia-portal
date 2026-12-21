@@ -140,6 +140,25 @@ test('a former Member cannot return through stale SSO claims', function (): void
     $this->assertDatabaseCount('users', 0);
 });
 
+test('stale SSO claims cannot bind to a newly invited Member', function (): void {
+    $member = User::factory()->create([
+        'email' => 'member@example.com',
+        'password' => null,
+        'oidc_sub' => null,
+    ]);
+
+    fakeLldapUsers([]);
+
+    Socialite::fake('authelia', autheliaUser());
+
+    $this->get(route('auth.callback'))
+        ->assertForbidden();
+
+    $this->assertGuest();
+
+    expect($member->fresh()->oidc_sub)->toBeNull();
+});
+
 test('an unknown person in the members group is created just in time', function (): void {
     fakeLldapUsers([
         ['id' => 'testmember', 'email' => 'member@example.com'],
