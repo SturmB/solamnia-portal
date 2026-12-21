@@ -146,14 +146,12 @@ test('a Member is offered the option to leave Solamnia', function (): void {
         ->assertDontSee(__('Delete account'));
 });
 
-test('an LLDAP deletion failure leaves the Membership intact', function (): void {
+test('an LLDAP deletion failure leaves the Membership intact', function (array $response): void {
     $this->mock(LdapConnection::class, function (MockInterface $mock): void {
         $mock->shouldReceive('bind')->once()->andReturnTrue();
     });
 
-    fakeLldapDeletion([
-        'errors' => [['message' => 'Insufficient permissions']],
-    ]);
+    fakeLldapDeletion($response);
 
     $member = User::factory()->sso()->create();
 
@@ -183,7 +181,20 @@ test('an LLDAP deletion failure leaves the Membership intact', function (): void
 
     Http::assertNotSent(fn (Request $request): bool => Str::contains($request->url(), 'api.pushover.net')
     );
-});
+})->with([
+    'GraphQL error' => [
+        ['errors' => [['message' => 'Insufficient permissions']]],
+    ],
+    'deletion refused' => [
+        ['data' => ['deleteUser' => ['ok' => false]]],
+    ],
+    'missing confirmation' => [
+        ['data' => ['deleteUser' => []]],
+    ],
+    'missing data' => [
+        [],
+    ],
+]);
 
 test("a member's new display name is saved to LLDAP and the portal", function (): void {
     $member = User::factory()->sso()->create(['username' => 'brightblade']);
