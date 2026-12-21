@@ -42,11 +42,14 @@ test('profile page is displayed', function (): void {
 });
 
 test('the Admin is not offered the option to leave', function (): void {
-    $this->actingAs(User::factory()->admin()->create(['username' => 'admin']))
+    $html = $this->actingAs(User::factory()->admin()->create(['username' => 'admin']))
         ->get(route('profile.edit'))
         ->assertOk()
-        ->assertDontSee('Delete account')
-        ->assertDontSee('Leave Solamnia');
+        ->getContent();
+
+    expect(Str::squish($html))
+        ->not->toContain('Delete account')
+        ->not->toContain('Leave Solamnia');
 });
 
 test('the Admin cannot leave Solamnia', function (): void {
@@ -139,13 +142,14 @@ test('a wrong current password prevents a Member from leaving Solamnia', functio
 });
 
 test('a Member is offered the option to leave Solamnia', function (): void {
-    $member = User::factory()->sso()->create();
-
-    $this->actingAs($member)
+    $html = $this->actingAs(User::factory()->sso()->create())
         ->get(route('profile.edit'))
         ->assertOk()
-        ->assertSee('Leave Solamnia')
-        ->assertDontSee(__('Delete account'));
+        ->getContent();
+
+    expect(Str::squish($html))
+        ->toContain('Leave Solamnia')
+        ->not->toContain('Delete account');
 });
 
 test('an LLDAP deletion failure leaves the Membership intact', function (array $response): void {
