@@ -34,7 +34,7 @@ new class extends Component {
         } catch (LldapException $e) {
             report($e);
 
-            $this->addError('password', __("We couldn't complete your request to leave Solamnia. Please try again in a few minutes."));
+            $this->addError('leaving', __("We couldn't complete your request to leave Solamnia. Please try again in a few minutes."));
 
             return;
         }
@@ -64,6 +64,8 @@ new class extends Component {
                 {{ __("Leaving permanently removes your Solamnia identity and newsletter subscription. You'll lose access to Solamnia's services. This cannot be undone.") }}
             </flux:subheading>
         </div>
+
+        <flux:error name="leaving" />
 
         <flux:input wire:model="password" :label="__('Current password')" type="password" autocomplete="current-password"
             required viewable />

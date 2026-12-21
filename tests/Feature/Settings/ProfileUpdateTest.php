@@ -176,7 +176,9 @@ test('an LLDAP deletion failure leaves the Membership intact', function (array $
     Livewire::test('pages::settings.delete-user-modal')
         ->set('password', 'correct horse battery staple')
         ->call('deleteUser')
-        ->assertHasErrors('password')
+        ->assertHasErrors('leaving')
+        ->assertHasNoErrors('password')
+        ->assertSeeText('Please try again in a few minutes.')
         ->assertSet('password', '');
 
     $this->assertModelExists($member);
