@@ -39,6 +39,7 @@ class Article extends Model
         $escaped = strtr($search, [
             '!' => '!!',
             '_' => '!_',
+            '%' => '!%',
         ]);
 
         $pattern = "%{$escaped}%";
