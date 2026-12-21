@@ -170,7 +170,15 @@ class Lldap
             ]),
         );
 
-        return $response->json('token');
+        $token = $response->json('token');
+
+        throw_if(
+            ! is_string($token) || trim($token) === '',
+            LldapException::class,
+            __('LLDAP returned an invalid authentication token.'),
+        );
+
+        return $token;
     }
 
     /**
