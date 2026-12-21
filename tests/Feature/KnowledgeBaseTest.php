@@ -93,6 +93,26 @@ test('search treats percent signs literally', function (): void {
         ->assertDontSee('Understanding network speeds');
 });
 
+test('search treats exclamation marks literally', function (): void {
+    Article::factory()->published()->forEachSequence(
+        [
+            'title' => 'Fixing playback errors',
+            'body_markdown' => 'The message says Oops! Something went wrong.',
+        ],
+        [
+            'title' => 'Fixing connection errors',
+            'body_markdown' => 'The message says Oops. Something went wrong.',
+        ],
+    )->create();
+
+    $this->actingAs(User::factory()->sso()->create());
+
+    Livewire::test('pages::kb.index')
+        ->set('search', 'Oops!')
+        ->assertSee('Fixing playback errors')
+        ->assertDontSee('Fixing connection errors');
+});
+
 test('the count line says how many articles are shown', function (string $search, string $expected): void {
     Article::factory()->published()->create(['title' => 'Adding subtitles in Plex']);
     Article::factory()->published()->create([
