@@ -52,19 +52,22 @@ test('the Admin is not offered the option to leave', function (): void {
         ->not->toContain('Leave Solamnia');
 });
 
-test('the Admin cannot leave Solamnia', function (): void {
-    $admin = User::factory()->admin()->create(['username' => 'admin']);
+test('ineligible users cannot leave Solamnia', function (array $attributes): void {
+    $user = User::factory()->create($attributes);
 
-    $this->actingAs($admin);
+    $this->actingAs($user);
 
     Livewire::test('pages::settings.delete-user-modal')
         ->set('password', 'password')
         ->call('deleteUser')
         ->assertForbidden();
 
-    $this->assertModelExists($admin);
-    $this->assertAuthenticatedAs($admin);
-});
+    $this->assertModelExists($user);
+    $this->assertAuthenticatedAs($user);
+})->with([
+    'Admin with an LLDAP identity' => [['is_admin' => true, 'username' => 'admin']],
+    'non-Admin without an LLDAP identity' => [['is_admin' => false, 'username' => null]],
+]);
 
 test('a Member can leave Solamnia', function (): void {
     $this->mock(LdapConnection::class, function (MockInterface $mock): void {
