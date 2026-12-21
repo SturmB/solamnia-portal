@@ -73,6 +73,26 @@ test('search treats underscores literally', function (): void {
         ->assertDontSee('Restarting your router');
 });
 
+test('search treats percent signs literally', function (): void {
+    Article::factory()->published()->forEachSequence(
+        [
+            'title' => 'Checking download progress',
+            'body_markdown' => 'Wait until the download reaches 100%.',
+        ],
+        [
+            'title' => 'Understanding network speeds',
+            'body_markdown' => 'Your connection supports 100Mbps.',
+        ],
+    )->create();
+
+    $this->actingAs(User::factory()->sso()->create());
+
+    Livewire::test('pages::kb.index')
+        ->set('search', '100%')
+        ->assertSee('Checking download progress')
+        ->assertDontSee('Understanding network speeds');
+});
+
 test('the count line says how many articles are shown', function (string $search, string $expected): void {
     Article::factory()->published()->create(['title' => 'Adding subtitles in Plex']);
     Article::factory()->published()->create([
