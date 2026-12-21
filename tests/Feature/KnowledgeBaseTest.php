@@ -42,6 +42,10 @@ test('search finds articles by words in the title or body', function (): void {
         'body_markdown' => 'Use the Requests service.',
     ]);
     Article::factory()->create(['title' => 'Draft: Plex on the new server']);
+    Article::factory()->create([
+        'title' => 'Draft: Troubleshooting playback',
+        'body_markdown' => 'Restart Plex and try again.',
+    ]);
 
     $this->actingAs(User::factory()->sso()->create());
 
@@ -50,8 +54,33 @@ test('search finds articles by words in the title or body', function (): void {
         ->assertSee('Adding subtitles in Plex')
         ->assertSee('Wi-Fi keeps dropping')
         ->assertDontSee('Requesting a movie')
-        ->assertDontSee('Draft: Plex on the new server');
+        ->assertDontSee('Draft: Plex on the new server')
+        ->assertDontSee('Draft: Troubleshooting playback');
 });
+
+test('search treats underscores, percent signs, and exclamation marks literally', function (string $search, string $visible, string $hidden): void {
+    Article::factory()->published()->forEachSequence(
+        [
+            'title' => 'Configuring my_server',
+            'body_markdown' => 'The download stops at 100%.',
+        ],
+        [
+            'title' => 'Troubleshooting network errors',
+            'body_markdown' => 'Oops! Your connection only supports 100 Mbps.',
+        ],
+    )->create();
+
+    $this->actingAs(User::factory()->sso()->create());
+
+    Livewire::test('pages::kb.index')
+        ->set('search', $search)
+        ->assertSee($visible)
+        ->assertDontSee($hidden);
+})->with([
+    'underscore' => ['_', 'Configuring my_server', 'Troubleshooting network errors'],
+    'percent sign' => ['100%', 'Configuring my_server', 'Troubleshooting network errors'],
+    'exclamation mark' => ['Oops!', 'Troubleshooting network errors', 'Configuring my_server'],
+]);
 
 test('the count line says how many articles are shown', function (string $search, string $expected): void {
     Article::factory()->published()->create(['title' => 'Adding subtitles in Plex']);

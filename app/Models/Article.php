@@ -27,6 +27,30 @@ class Article extends Model
     }
 
     /**
+     * @param  Builder<static>  $query
+     */
+    #[Scope]
+    protected function search(Builder $query, string $search): void
+    {
+        if ($search === '') {
+            return;
+        }
+
+        $escaped = strtr($search, [
+            '!' => '!!',
+            '_' => '!_',
+            '%' => '!%',
+        ]);
+
+        $pattern = "%{$escaped}%";
+
+        $query->whereRaw(
+            "(title LIKE ? ESCAPE '!' OR body_markdown LIKE ? ESCAPE '!')",
+            [$pattern, $pattern],
+        );
+    }
+
+    /**
      * The start of the body as plain text, for the knowledge base list.
      *
      * @return Attribute<string, never>
