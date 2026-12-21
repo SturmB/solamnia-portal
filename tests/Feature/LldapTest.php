@@ -3,6 +3,7 @@
 use App\Exceptions\LldapException;
 use App\Services\LdapConnection;
 use App\Services\Lldap;
+use Illuminate\Support\Facades\Http;
 
 beforeEach(function (): void {
     config([
@@ -113,4 +114,19 @@ it('raises LldapException without the password when LDAP itself fails', function
                 ->toContain('could not check the password')
                 ->not->toContain('correct horse battery');
         });
+});
+
+it('raises LldapException when the login response contains no token', function (): void {
+    config(['services.lldap.base_url' => 'http://lldap']);
+
+    Http::preventStrayRequests();
+
+    Http::fake([
+        'lldap/auth/simple/login' => Http::response([]),
+    ]);
+
+    expect(fn () => app(Lldap::class)->deleteUser('brightblade'))
+        ->toThrow(LldapException::class);
+
+    Http::assertSentCount(1);
 });
