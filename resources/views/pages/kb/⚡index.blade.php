@@ -1,7 +1,6 @@
 <?php
 
 use App\Models\Article;
-use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection;
 use Livewire\Attributes\Computed;
 use Livewire\Attributes\Title;
@@ -16,10 +15,7 @@ new #[Title('Knowledge base')] class extends Component {
     #[Computed]
     public function articles(): Collection
     {
-        return Article::published()
-            ->when($this->search !== '', fn(Builder $query) => $query->whereAny(['title', 'body_markdown'], 'like', "%{$this->search}%"))
-            ->orderBy('title')
-            ->get();
+        return Article::published()->search($this->search)->orderBy('title')->get();
     }
 
     #[Computed]
