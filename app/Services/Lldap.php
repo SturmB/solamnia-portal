@@ -150,7 +150,15 @@ class Lldap
             throw new LldapException(implode('; ', array_column($errors, 'message')));
         }
 
-        return $response->json('data');
+        $data = $response->json('data');
+
+        throw_unless(
+            is_array($data),
+            LldapException::class,
+            __('LLDAP returned an invalid GraphQL response.'),
+        );
+
+        return $data;
     }
 
     private function token(): string
