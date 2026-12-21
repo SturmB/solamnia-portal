@@ -136,8 +136,8 @@ test('a login without an email claim is refused and creates nothing', function (
     'claim empty' => [''],
 ]);
 
-test('a former Member cannot return through stale SSO claims', function (): void {
-    fakeLldapUsers([]);
+test('a former Member cannot return through stale SSO claims', function (array $users): void {
+    fakeLldapUsers($users);
 
     Socialite::fake('authelia', autheliaUser());
 
@@ -146,7 +146,14 @@ test('a former Member cannot return through stale SSO claims', function (): void
 
     $this->assertGuest();
     $this->assertDatabaseCount('users', 0);
-});
+})->with([
+    'identity deleted' => [
+        [],
+    ],
+    'username reused' => [
+        [['id' => 'testmember', 'email' => 'someone-else@example.com']],
+    ],
+]);
 
 test('stale SSO claims cannot bind to a newly invited Member', function (): void {
     $member = User::factory()->create([
