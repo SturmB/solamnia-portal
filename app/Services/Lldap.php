@@ -61,9 +61,7 @@ class Lldap
             ['userId' => $id],
         );
 
-        if (($result['deleteUser']['ok'] ?? false) !== true) {
-            throw new LldapException("LLDAP could not delete '{$id}'.");
-        }
+        throw_if(($result['deleteUser']['ok'] ?? false) !== true, new LldapException("LLDAP could not delete '{$id}'."));
     }
 
     public function addUserToGroup(string $id, string $groupName): void
