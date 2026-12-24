@@ -184,6 +184,27 @@ it('rejects a username that already exists in LLDAP', function (): void {
     Http::assertNotSent(fn ($request) => Str::contains($request['query'] ?? '', 'createUser'));
 });
 
+it('rejects a username that already belongs to another Member in the portal', function (): void {
+    User::factory()->sso()->create([
+        'username' => 'brightblade',
+    ]);
+
+    fakeLldapProvisioning();
+
+    $this->post(route('invites.accept', $this->rawToken), [
+        'username' => 'brightblade',
+        'name' => 'Sturm Brightblade',
+        'password' => 'correct horse battery staple',
+    ])->assertRedirectBackWithErrors([
+        'username' => 'The username is taken. Please choose another.',
+    ]);
+
+    expect($this->invite->fresh()->status())->toBe(InviteStatus::Pending);
+
+    Http::assertNotSent(fn ($request) => Str::contains($request['query'] ?? '', 'createUser'));
+    $this->ldap->shouldNotHaveReceived('exopPasswd');
+});
+
 it('leaves the Invite pending and renders the retry page when LLDAP fails', function (array $responses): void {
     $sequence = Http::sequence();
     foreach ($responses as $response) {
