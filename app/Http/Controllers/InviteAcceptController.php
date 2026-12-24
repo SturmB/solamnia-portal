@@ -97,6 +97,7 @@ class InviteAcceptController extends Controller
         $member = rescue(
             fn () => User::where('email', $invite->email)->firstOr(fn () => User::forceCreate([
                 'name' => $name,
+                'username' => $username,
                 'email' => $invite->email,
                 'email_verified_at' => now(),
             ])),
