@@ -297,7 +297,7 @@ it('writes the eager shadow row after acceptance', function (): void {
     fakeLldapProvisioning();
 
     $this->post(route('invites.accept', $this->rawToken), [
-        'username' => 'brightblade',
+        'username' => 'Brightblade',
         'name' => 'Sturm Brightblade',
         'password' => 'correct horse battery staple',
     ])->assertRedirectToRoute('auth.redirect');
@@ -305,6 +305,7 @@ it('writes the eager shadow row after acceptance', function (): void {
     $shadow = User::where('email', 'sturm@example.com')->sole();
 
     expect($shadow->name)->toBe('Sturm Brightblade')
+        ->and($shadow->username)->toBe('brightblade')
         ->and($shadow->email_verified_at)->not->toBeNull()
         ->and($shadow->oidc_sub)->toBeNull()
         ->and($shadow->password)->toBeNull()
