@@ -16,6 +16,7 @@ use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Str;
 use Mockery\MockInterface;
+use Tests\TestCase;
 
 /**
  * LLDAP answers the happy path: no such user, create it, find `members`, add.
@@ -33,6 +34,7 @@ function fakeLldapProvisioning(): void
 }
 
 beforeEach(function (): void {
+    /** @var TestCase&object{rawToken: string, invite: Invite, ldap: LdapConnection&MockInterface} $this */
     $this->rawToken = Str::random(64);
     $this->invite = Invite::factory()->create([
         'email' => 'sturm@example.com',
