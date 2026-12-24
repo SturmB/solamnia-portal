@@ -170,6 +170,7 @@ test('a former Member cannot return through stale SSO claims', function (array $
 
 test('stale SSO claims cannot bind to a newly invited Member', function (): void {
     $member = User::factory()->create([
+        'username' => 'testmember',
         'email' => 'member@example.com',
         'password' => null,
         'oidc_sub' => null,
