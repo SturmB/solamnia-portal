@@ -54,6 +54,10 @@ class InviteAcceptController extends Controller
         $username = $validated['username'];
         $name = $validated['name'];
 
+        if (User::where('username', $username)->exists()) {
+            throw $this->usernameTaken();
+        }
+
         try {
             $existingUser = $lldap->findUser($username);
 
