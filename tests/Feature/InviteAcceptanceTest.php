@@ -205,6 +205,32 @@ it('rejects a username that already belongs to another Member in the portal', fu
     $this->ldap->shouldNotHaveReceived('exopPasswd');
 });
 
+it('leaves the other Member untouched when the username is claimed during provisioning', function (): void {
+    Exceptions::fake();
+    fakeLldapProvisioning();
+
+    $other = User::factory()->sso()->make([
+        'username' => 'brightblade',
+    ]);
+
+    User::creating(function () use ($other): void {
+        $other->saveQuietly();
+    });
+
+    $this->post(route('invites.accept', $this->rawToken), [
+        'username' => 'brightblade',
+        'name' => 'Sturm Brightblade',
+        'password' => 'correct horse battery staple',
+    ])->assertRedirectToRoute('auth.redirect');
+
+    expect($other->fresh()->email)->toBe($other->email)
+        ->and($other->fresh()->username)->toBe('brightblade')
+        ->and($other->fresh()->oidc_sub)->toBe($other->oidc_sub);
+
+    expect($this->invite->fresh()->status())->toBe(InviteStatus::Accepted)
+        ->and($this->invite->fresh()->username)->toBe('brightblade');
+});
+
 it('leaves the Invite pending and renders the retry page when LLDAP fails', function (array $responses): void {
     $sequence = Http::sequence();
     foreach ($responses as $response) {
