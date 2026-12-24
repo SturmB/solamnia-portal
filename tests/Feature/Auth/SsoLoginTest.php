@@ -86,6 +86,7 @@ test('an existing account is bound by email on first sso login', function (): vo
 
 test('an eager shadow row from an accepted Invite is bound on first sso login', function (string $claimedEmail): void {
     $shadow = User::factory()->create([
+        'username' => 'testmember',
         'email' => 'member@example.com',
         'password' => null,
         'oidc_sub' => null,
@@ -103,6 +104,7 @@ test('an eager shadow row from an accepted Invite is bound on first sso login', 
     $this->assertAuthenticatedAs($shadow);
     expect(User::count())->toBe(1)
         ->and($shadow->refresh()->oidc_sub)->toBe('authelia-sub-1')
+        ->and($shadow->username)->toBe('testmember')
         ->and($shadow->email)->toBe('member@example.com')
         ->and($shadow->password)->toBeNull();
 })->with(['member@example.com', 'Member@Example.com']);
