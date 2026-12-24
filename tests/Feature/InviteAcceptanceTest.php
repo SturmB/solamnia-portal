@@ -241,6 +241,11 @@ it('continues to grouping when the user already exists from a failed attempt', f
     Http::assertSent(fn ($request) => Str::contains($request['query'] ?? '', 'addUserToGroup'));
     $this->ldap->shouldHaveReceived('exopPasswd')
         ->with('uid=brightblade,ou=people,dc=solamnia,dc=tv', 'correct horse battery staple');
+
+    $shadow = User::where('email', $this->invite->email)->sole();
+
+    expect($shadow->username)->toBe('brightblade')
+        ->and($shadow->oidc_sub)->toBeNull();
 });
 
 it('shows the friendly page instead of provisioning for a dead or unknown token', function (?string $state): void {
