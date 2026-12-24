@@ -7,6 +7,7 @@ use App\Models\Subscriber;
 use App\Models\User;
 use App\Notifications\MediaServerInviteComing;
 use App\Services\LdapConnection;
+use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Log\Events\MessageLogged;
 use Illuminate\Notifications\DatabaseNotification;
 use Illuminate\Support\Facades\Event;
@@ -229,6 +230,12 @@ it('leaves the other Member untouched when the username is claimed during provis
 
     expect($this->invite->fresh()->status())->toBe(InviteStatus::Accepted)
         ->and($this->invite->fresh()->username)->toBe('brightblade');
+
+    Exceptions::assertReported(UniqueConstraintViolationException::class);
+
+    Http::assertSent(fn ($request): bool => Str::contains($request->url(), 'pushover')
+        && $request['priority'] === 1
+        && Str::contains($request['message'], 'Verify account ownership manually'));
 });
 
 it('leaves the Invite pending and renders the retry page when LLDAP fails', function (array $responses): void {
