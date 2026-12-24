@@ -7,6 +7,7 @@ use App\Models\Subscriber;
 use App\Models\User;
 use App\Notifications\MediaServerInviteComing;
 use App\Services\LdapConnection;
+use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Log\Events\MessageLogged;
 use Illuminate\Notifications\DatabaseNotification;
 use Illuminate\Support\Facades\Event;
@@ -16,6 +17,7 @@ use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Str;
 use Mockery\MockInterface;
+use Tests\TestCase;
 
 /**
  * LLDAP answers the happy path: no such user, create it, find `members`, add.
@@ -33,6 +35,7 @@ function fakeLldapProvisioning(): void
 }
 
 beforeEach(function (): void {
+    /** @var TestCase&object{rawToken: string, invite: Invite, ldap: LdapConnection&MockInterface} $this */
     $this->rawToken = Str::random(64);
     $this->invite = Invite::factory()->create([
         'email' => 'sturm@example.com',
@@ -182,6 +185,59 @@ it('rejects a username that already exists in LLDAP', function (): void {
     Http::assertNotSent(fn ($request) => Str::contains($request['query'] ?? '', 'createUser'));
 });
 
+it('rejects a username that already belongs to another Member in the portal', function (): void {
+    User::factory()->sso()->create([
+        'username' => 'brightblade',
+    ]);
+
+    fakeLldapProvisioning();
+
+    $this->post(route('invites.accept', $this->rawToken), [
+        'username' => 'brightblade',
+        'name' => 'Sturm Brightblade',
+        'password' => 'correct horse battery staple',
+    ])->assertRedirectBackWithErrors([
+        'username' => 'The username is taken. Please choose another.',
+    ]);
+
+    expect($this->invite->fresh()->status())->toBe(InviteStatus::Pending);
+
+    Http::assertNotSent(fn ($request) => Str::contains($request['query'] ?? '', 'createUser'));
+    $this->ldap->shouldNotHaveReceived('exopPasswd');
+});
+
+it('leaves the other Member untouched when the username is claimed during provisioning', function (): void {
+    Exceptions::fake();
+    fakeLldapProvisioning();
+
+    $other = User::factory()->sso()->make([
+        'username' => 'brightblade',
+    ]);
+
+    User::creating(function () use ($other): void {
+        $other->saveQuietly();
+    });
+
+    $this->post(route('invites.accept', $this->rawToken), [
+        'username' => 'brightblade',
+        'name' => 'Sturm Brightblade',
+        'password' => 'correct horse battery staple',
+    ])->assertRedirectToRoute('auth.redirect');
+
+    expect($other->fresh()->email)->toBe($other->email)
+        ->and($other->fresh()->username)->toBe('brightblade')
+        ->and($other->fresh()->oidc_sub)->toBe($other->oidc_sub);
+
+    expect($this->invite->fresh()->status())->toBe(InviteStatus::Accepted)
+        ->and($this->invite->fresh()->username)->toBe('brightblade');
+
+    Exceptions::assertReported(UniqueConstraintViolationException::class);
+
+    Http::assertSent(fn ($request): bool => Str::contains($request->url(), 'pushover')
+        && $request['priority'] === 1
+        && Str::contains($request['message'], 'Verify account ownership manually'));
+});
+
 it('leaves the Invite pending and renders the retry page when LLDAP fails', function (array $responses): void {
     $sequence = Http::sequence();
     foreach ($responses as $response) {
@@ -239,6 +295,11 @@ it('continues to grouping when the user already exists from a failed attempt', f
     Http::assertSent(fn ($request) => Str::contains($request['query'] ?? '', 'addUserToGroup'));
     $this->ldap->shouldHaveReceived('exopPasswd')
         ->with('uid=brightblade,ou=people,dc=solamnia,dc=tv', 'correct horse battery staple');
+
+    $shadow = User::where('email', $this->invite->email)->sole();
+
+    expect($shadow->username)->toBe('brightblade')
+        ->and($shadow->oidc_sub)->toBeNull();
 });
 
 it('shows the friendly page instead of provisioning for a dead or unknown token', function (?string $state): void {
@@ -295,7 +356,7 @@ it('writes the eager shadow row after acceptance', function (): void {
     fakeLldapProvisioning();
 
     $this->post(route('invites.accept', $this->rawToken), [
-        'username' => 'brightblade',
+        'username' => 'Brightblade',
         'name' => 'Sturm Brightblade',
         'password' => 'correct horse battery staple',
     ])->assertRedirectToRoute('auth.redirect');
@@ -303,6 +364,7 @@ it('writes the eager shadow row after acceptance', function (): void {
     $shadow = User::where('email', 'sturm@example.com')->sole();
 
     expect($shadow->name)->toBe('Sturm Brightblade')
+        ->and($shadow->username)->toBe('brightblade')
         ->and($shadow->email_verified_at)->not->toBeNull()
         ->and($shadow->oidc_sub)->toBeNull()
         ->and($shadow->password)->toBeNull()

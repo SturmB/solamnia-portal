@@ -54,6 +54,10 @@ class InviteAcceptController extends Controller
         $username = $validated['username'];
         $name = $validated['name'];
 
+        if (User::where('username', $username)->exists()) {
+            throw $this->usernameTaken();
+        }
+
         try {
             $existingUser = $lldap->findUser($username);
 
@@ -97,11 +101,12 @@ class InviteAcceptController extends Controller
         $member = rescue(
             fn () => User::where('email', $invite->email)->firstOr(fn () => User::forceCreate([
                 'name' => $name,
+                'username' => $username,
                 'email' => $invite->email,
                 'email_verified_at' => now(),
             ])),
             fn (Throwable $e) => $this->reportFollowUp(
-                "Could not write the users row for {$invite->email} ({$username}). Their first SSO login will create it.",
+                "Could not write the users row for {$invite->email} ({$username}). Verify account ownership manually using the accepted Invite.",
                 $e,
             ),
         );
