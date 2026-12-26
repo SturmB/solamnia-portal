@@ -13,13 +13,15 @@ class EndMembership
     {
         throw_unless($member->is(auth()->user()) && $member->canLeaveSolamnia(), AuthorizationException::class);
 
-        return Departure::create([
-            'original_user_id' => $member->id,
-            'username' => $member->username,
-            'email' => $member->email,
-            'oidc_sub' => $member->oidc_sub,
-            'reason' => DepartureReason::Leaving,
-            'ended_at' => now(),
-        ]);
+        return Departure::firstOrCreate(
+            ['original_user_id' => $member->id],
+            [
+                'username' => $member->username,
+                'email' => $member->email,
+                'oidc_sub' => $member->oidc_sub,
+                'reason' => DepartureReason::Leaving,
+                'ended_at' => now(),
+            ]
+        );
     }
 }
