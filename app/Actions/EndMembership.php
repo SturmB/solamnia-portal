@@ -11,7 +11,7 @@ class EndMembership
 {
     public function leave(User $member): Departure
     {
-        throw_unless($member->canLeaveSolamnia(), AuthorizationException::class);
+        throw_unless($member->is(auth()->user()) && $member->canLeaveSolamnia(), AuthorizationException::class);
 
         return Departure::create([
             'original_user_id' => $member->id,
