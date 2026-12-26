@@ -3,6 +3,7 @@
 use App\Actions\EndMembership;
 use App\Enums\DepartureReason;
 use App\Models\User;
+use Illuminate\Auth\Access\AuthorizationException;
 
 test('records a departure when a Member leaves', function () {
     $this->freezeSecond();
@@ -20,4 +21,15 @@ test('records a departure when a Member leaves', function () {
         ->oidc_sub->toBe($member->oidc_sub)
         ->reason->toBe(DepartureReason::Leaving)
         ->ended_at->toEqual(now());
+});
+
+test('the Admin cannot leave Solamnia', function (): void {
+    $admin = User::factory()->admin()->sso()->create();
+
+    $this->actingAs($admin);
+
+    expect(fn () => app(EndMembership::class)->leave($admin))
+        ->toThrow(AuthorizationException::class);
+
+    $this->assertDatabaseEmpty('departures');
 });
