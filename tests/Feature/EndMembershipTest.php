@@ -45,3 +45,24 @@ test('a Member cannot leave on behalf of another Member', function (): void {
 
     $this->assertDatabaseEmpty('departures');
 });
+
+test('leaving twice returns the original departure', function (): void {
+    $this->freezeSecond();
+
+    $member = User::factory()->sso()->create();
+
+    $this->actingAs($member);
+
+    $action = app(EndMembership::class);
+
+    $first = $action->leave($member);
+
+    $this->travel(5)->minutes();
+
+    $second = $action->leave($member);
+
+    expect($second->is($first))->toBeTrue()
+        ->and($second->fresh()->ended_at)->toEqual($first->ended_at);
+
+    $this->assertDatabaseCount('departures', 1);
+});
