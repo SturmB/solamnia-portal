@@ -33,3 +33,15 @@ test('the Admin cannot leave Solamnia', function (): void {
 
     $this->assertDatabaseEmpty('departures');
 });
+
+test('a Member cannot leave on behalf of another Member', function (): void {
+    $member = User::factory()->sso()->create();
+    $otherMember = User::factory()->sso()->create();
+
+    $this->actingAs($member);
+
+    expect(fn () => app(EndMembership::class)->leave($otherMember))
+        ->toThrow(AuthorizationException::class);
+
+    $this->assertDatabaseEmpty('departures');
+});
