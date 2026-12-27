@@ -85,3 +85,28 @@ test('the Admin can remove a Member', function (): void {
         ->reason->toBe(DepartureReason::Removal)
         ->ended_at->toEqual(now());
 });
+
+test('unauthorized Removal is refused', function (
+    string $authenticated,
+    string $initiator,
+    string $target,
+): void {
+    $users = [
+        'admin' => User::factory()->admin()->create(),
+        'member' => User::factory()->sso()->create(),
+        'other' => User::factory()->sso()->create(),
+    ];
+
+    $this->actingAs($users[$authenticated]);
+
+    expect(fn () => app(EndMembership::class)->remove(
+        $users[$initiator],
+        $users[$target],
+    ))->toThrow(AuthorizationException::class);
+
+    $this->assertDatabaseEmpty('departures');
+})->with([
+    'impersonating the Admin' => ['member', 'admin', 'other'],
+    'non-Admin initiating Removal' => ['member', 'member', 'other'],
+    'Admin removing themselves' => ['admin', 'admin', 'admin'],
+]);
