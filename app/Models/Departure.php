@@ -21,6 +21,16 @@ class Departure extends Model
 {
     public function checkDirectoryIdentity(Lldap $lldap): DirectoryIdentityStatus
     {
+        if ($this->username === null) {
+            return DirectoryIdentityStatus::NeedsReview;
+        }
+
+        $directoryUser = $lldap->findUser($this->username);
+
+        if ($directoryUser === null) {
+            return DirectoryIdentityStatus::Absent;
+        }
+
         return DirectoryIdentityStatus::NeedsReview;
     }
 
