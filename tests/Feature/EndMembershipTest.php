@@ -115,3 +115,21 @@ test('unauthorized Removal is refused', function (
     'non-Admin initiating Removal' => ['member', 'member', 'other'],
     'Admin removing themselves' => ['admin', 'admin', 'admin'],
 ]);
+
+test('a departure matches the directory identity before first SSO login', function (): void {
+    $admin = User::factory()->admin()->create();
+    $member = User::factory()->sso()->create([
+        'username' => 'alice',
+        'email' => 'alice@example.com',
+        'oidc_sub' => null,
+    ]);
+
+    $this->actingAs($admin);
+
+    $departure = app(EndMembership::class)->remove($admin, $member);
+
+    expect($departure->matchesDirectoryUser([
+        'id' => 'alice',
+        'email' => 'Alice@example.com',
+    ]))->toBeTrue();
+});
