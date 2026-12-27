@@ -3,6 +3,8 @@
 namespace App\Models;
 
 use App\Enums\DepartureReason;
+use App\Enums\DirectoryIdentityStatus;
+use App\Services\Lldap;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Model;
 use Override;
@@ -17,6 +19,11 @@ use Override;
 ])]
 class Departure extends Model
 {
+    public function checkDirectoryIdentity(Lldap $lldap): DirectoryIdentityStatus
+    {
+        return DirectoryIdentityStatus::NeedsReview;
+    }
+
     /**
      * @param  array{id: string, email: string}  $directoryUser
      */
