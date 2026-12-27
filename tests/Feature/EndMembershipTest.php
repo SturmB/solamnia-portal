@@ -116,7 +116,11 @@ test('unauthorized Removal is refused', function (
     'Admin removing themselves' => ['admin', 'admin', 'admin'],
 ]);
 
-test('a departure matches the directory identity before first SSO login', function (): void {
+test('a departure matches the directory identity before first SSO login', function (
+    string $username,
+    string $email,
+    bool $matches,
+): void {
     $admin = User::factory()->admin()->create();
     $member = User::factory()->sso()->create([
         'username' => 'alice',
@@ -129,7 +133,11 @@ test('a departure matches the directory identity before first SSO login', functi
     $departure = app(EndMembership::class)->remove($admin, $member);
 
     expect($departure->matchesDirectoryUser([
-        'id' => 'alice',
-        'email' => 'Alice@example.com',
-    ]))->toBeTrue();
-});
+        'id' => $username,
+        'email' => $email,
+    ]))->toBe($matches);
+})->with([
+    'matching identity' => ['alice', 'Alice@example.com', true],
+    'different username' => ['bob', 'alice@example.com', false],
+    'different email' => ['alice', 'bob@example.com', false],
+]);
