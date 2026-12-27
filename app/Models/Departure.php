@@ -4,6 +4,7 @@ namespace App\Models;
 
 use App\Enums\DepartureReason;
 use App\Enums\DirectoryIdentityStatus;
+use App\Exceptions\LldapException;
 use App\Services\Lldap;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Model;
@@ -25,7 +26,13 @@ class Departure extends Model
             return DirectoryIdentityStatus::NeedsReview;
         }
 
-        $directoryUser = $lldap->findUser($this->username);
+        try {
+            $directoryUser = $lldap->findUser($this->username);
+        } catch (LldapException $e) {
+            report($e);
+
+            return DirectoryIdentityStatus::NeedsReview;
+        }
 
         if ($directoryUser === null) {
             return DirectoryIdentityStatus::Absent;
