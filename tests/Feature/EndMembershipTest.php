@@ -160,3 +160,30 @@ test('a missing username requires Admin review without contacting LLDAP', functi
     expect($departure->checkDirectoryIdentity(app(Lldap::class)))
         ->toBe(DirectoryIdentityStatus::NeedsReview);
 });
+
+test('a directory identity is absent when LLDAP finds no matching account', function (): void {
+    Http::preventStrayRequests();
+
+    config([
+        'services.lldap.base_url' => 'https://lldap',
+        'services.lldap.username' => 'solamnia-portal-svc',
+        'services.lldap.password' => 'svc-secret',
+    ]);
+
+    Http::fake([
+        'lldap/auth/simple/login' => Http::response(['token' => 'jwt-abc']),
+        'lldap/api/graphql' => Http::response([
+            'data' => ['users' => []],
+        ]),
+    ]);
+
+    $admin = User::factory()->admin()->create();
+    $member = User::factory()->sso()->create();
+
+    $this->actingAs($admin);
+
+    $departure = app(EndMembership::class)->remove($admin, $member);
+
+    expect($departure->checkDirectoryIdentity(app(Lldap::class)))
+        ->toBe(DirectoryIdentityStatus::Absent);
+});
