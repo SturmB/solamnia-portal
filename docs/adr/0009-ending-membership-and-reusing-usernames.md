@@ -16,7 +16,7 @@ and the protection of the sole Admin.
 
 ## Amendment (2026-12-26): manual cleanup across services
 
-Departures are rare in a homelab with about a dozen Members. The portal
+We expect few departures in a homelab of about a dozen people. The portal
 handles access it controls and keeps a short checklist for the Admin to
 finish the rest. Maintaining an integration and retry workflow for each
 service would cost more than doing those steps by hand. We can automate
@@ -41,10 +41,21 @@ how Membership ended and only the identity details needed to enforce the
 block, finish cleanup and review retained data after the portal account is
 gone. Repeated confirmation refers to the same Departure.
 
-Record the chosen username at Invite acceptance so the Admin can remove a
-Member before their first sign-in. The first verified SSO login still binds
-the OIDC subject. Verify identity before destructive work. If ownership is
-unclear, send that step to the Admin and continue independent revocations.
+## Verify the directory entry before deleting it
+
+Invite acceptance records the chosen username (#143). The first verified
+SSO login binds the OIDC subject, but the Admin can remove a Member before
+then. The Mailchimp import created only Subscribers; launch activation
+(#154) uses the same Invite flow. There is no legacy Member roster to
+reconstruct from historical Invites.
+
+Look up the recorded username in LLDAP. Delete only if the returned ID
+matches that username and the email matches the Departure email ignoring
+case. For example, an interrupted email change could leave the directory
+and portal with different addresses. A missing username, a mismatch or
+a failed lookup leaves that step for Admin review. A confirmed absence
+means there is no directory entry to delete. None of these outcomes delays
+the portal block or independent cleanup.
 
 ## Finish cleanup across services
 
@@ -60,6 +71,11 @@ Audiobookshelf. Verify instructions against the deployed services. The Admin
 checks the original identity, revokes access and confirms each step. Show
 what remains open separately from the portal block. No automatic retries
 or new service integrations are required.
+
+Plex shares can predate the portal and use a different email. Verify the
+actual Plex account before revoking a share, even if the portal never sent
+a Plex invitation. If unsure, confirm the Plex username privately or leave
+the step open. The portal email alone is not proof of ownership.
 
 ## Keep shared contributions and review personal data
 

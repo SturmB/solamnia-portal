@@ -32,6 +32,11 @@ friction for something every comparable site lets you do yourself.
 
 ## Leaving deletes from LLDAP first
 
+**Superseded by [ADR-0009](0009-ending-membership-and-reusing-usernames.md).**
+Block portal access before directory cleanup. The comparison with Invite
+acceptance below is also outdated: [ADR-0007](0007-invitee-sets-password-at-acceptance.md)
+provisions LLDAP before consuming the Invite.
+
 Leaving deletes the LLDAP user **before** any local record. If that fails,
 nothing else changes. This is the reverse of Invite acceptance, which writes
 local records first and treats the directory as the step that may need a manual

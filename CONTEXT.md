@@ -35,10 +35,11 @@ to become a Member. It expires (about two weeks), is revocable while pending,
 and single-use means **one successful redemption**: a failed provisioning
 attempt leaves it live. Accepting it provisions the Member into LLDAP (the
 invitee chooses their own permanent username, display name, and password in one
-form), auto-enrolls them as a Subscriber, requests their media-server access
-(Plex today — provider-agnostic, like Membership itself), and sends them
-straight into SSO. The portal passes the initial password to LLDAP and never
-keeps it; later resets go through Authelia (ADR-0007).
+form), creates or adopts their Subscriber enrollment and sends them straight
+into SSO. An ordinary Invite also requests media-server access. A launch
+Invite for someone who already has access leaves it alone. The portal passes
+the initial password to LLDAP and never keeps it; later resets go through
+Authelia (ADR-0007).
 _Avoid_: signup link, registration code, voucher.
 
 **Newsletter**:
@@ -90,14 +91,34 @@ Services are up. It lives off the homelab so it survives the outage it reports
 _Avoid_: uptime page, health page.
 
 **Leaving**:
-A Member ending their own Membership, from the portal. Their directory identity,
-their portal record, and their Subscriber enrollment all go; the Admin is told
-so they can withdraw media-server access by hand. The Admin cannot leave.
+A Member ending their own Membership from the portal. The Admin cannot leave.
 _Avoid_: delete account, unsubscribe (that is Subscriber-only), cancel.
 
 **Removal**:
 The Admin ending someone else's Membership. The counterpart to Leaving.
 _Avoid_: ban, kick, delete user.
+
+**Departure**:
+The record of one Membership ending through **Leaving** or **Removal**.
+Portal access ends immediately. Cleanup removes the portal record, Subscriber
+enrollment and verified directory entry; the Admin withdraws Plex access by
+hand (ADR-0009). A later Membership is separate, even under the same name.
+
+## Bringing the existing community into the portal (planned, #154)
+
+The Mailchimp import created Subscribers, not Members or SSO logins. There
+are no pre-launch Member accounts to migrate. Announce the launch in the
+Newsletter and Discord, but never publish an activation link there.
+
+The Admin reviews the list once and uses a one-time Artisan command to send
+each approved person a private Invite labelled “Activate your Solamnia
+account”. They choose their Solamnia credentials and sign in as usual. Their
+Newsletter preferences, including any opt-out, stay intact.
+
+Existing Plex access does not change. The Newsletter and Plex addresses can differ:
+there is no Plex sign-in, matching step, new share or Plex invitation notice.
+The Admin chooses this launch path explicitly; being a Subscriber alone
+neither grants Membership nor changes how an ordinary Invite works.
 
 ## Deploying the Campaign send sweep
 
@@ -120,12 +141,13 @@ happened or that the scheduler has stopped.
 SSO federates to infrastructure the portal does not own, so four steps are done
 **by hand** on the homelab before the code can work (see ADR-0004):
 
-1. **Create the LLDAP `members` group** and add every Member to it. Do not add
-   `admin` (directory superuser) or `authelia` (bind service account) — neither
-   is a person, and neither was invited.
+1. **Create the LLDAP `members` group** and include the operator's personal
+   SSO identity. Do not add `admin` (directory superuser) or `authelia`
+   (bind service account). Do not import Subscribers or add people manually:
+   Invite acceptance provisions each Member and adds them to the group.
 
-    **Each existing Member's LLDAP email must match their portal row's email
-    before their first SSO login.** The email match is the one-shot bootstrap
+    **The operator's LLDAP email must match the portal Admin email before
+    the first SSO login.** The email match is the one-shot bootstrap
     that binds a directory identity to an existing row; if the addresses
     differ, JIT provisioning quietly creates a fresh non-admin row instead —
     learned the hard way when the Admin's mismatched email produced a
