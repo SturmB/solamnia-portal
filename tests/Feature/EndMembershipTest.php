@@ -196,3 +196,19 @@ test('a directory identity is absent when LLDAP finds no matching account', func
     expect($departure->checkDirectoryIdentity(app(Lldap::class)))
         ->toBe(DirectoryIdentityStatus::Absent);
 });
+
+test('an unreachable directory requires Admin review', function (): void {
+    Http::fake([
+        'lldap/*' => Http::failedConnection(),
+    ]);
+
+    $admin = User::factory()->admin()->create();
+    $member = User::factory()->sso()->create();
+
+    $this->actingAs($admin);
+
+    $departure = app(EndMembership::class)->remove($admin, $member);
+
+    expect($departure->checkDirectoryIdentity(app(Lldap::class)))
+        ->toBe(DirectoryIdentityStatus::NeedsReview);
+});
