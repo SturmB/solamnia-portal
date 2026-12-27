@@ -66,3 +66,22 @@ test('leaving twice returns the original departure', function (): void {
 
     $this->assertDatabaseCount('departures', 1);
 });
+
+test('the Admin can remove a Member', function (): void {
+    $this->freezeSecond();
+
+    $admin = User::factory()->admin()->create();
+    $member = User::factory()->sso()->create();
+
+    $this->actingAs($admin);
+
+    $departure = app(EndMembership::class)->remove($admin, $member);
+
+    expect($departure->fresh())
+        ->original_user_id->toBe($member->id)
+        ->username->toBe($member->username)
+        ->email->toBe($member->email)
+        ->oidc_sub->toBe($member->oidc_sub)
+        ->reason->toBe(DepartureReason::Removal)
+        ->ended_at->toEqual(now());
+});
