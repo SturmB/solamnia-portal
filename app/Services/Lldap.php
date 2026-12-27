@@ -33,9 +33,24 @@ class Lldap
         $users = $this->graphql(
             'query ($id: String!) { users(filters: { eq: { field: "user_id", value: $id } }) { id email } }',
             ['id' => $id],
-        )['users'];
+        )['users'] ?? null;
 
-        return $users[0] ?? null;
+        if ($users === []) {
+            return null;
+        }
+
+        throw_unless(
+            is_array($users)
+                && array_is_list($users)
+                && count($users) === 1
+                && is_array($users[0])
+                && is_string($users[0]['id'] ?? null)
+                && is_string($users[0]['email'] ?? null),
+            LldapException::class,
+            __('LLDAP returned an invalid user lookup response.'),
+        );
+
+        return $users[0];
     }
 
     public function createUser(string $id, string $email, string $displayName): void

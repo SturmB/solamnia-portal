@@ -21,7 +21,21 @@ a portal column, never derived from a group claim, so an LLDAP compromise cannot
 escalate into Campaign-sending or Member management. ADR-0001 left the source of
 truth for membership open; this pins it.
 
-## Consequences
+## Amendment (2026-12-26): onboarding and recovery
+
+Invite acceptance now writes the portal row and chosen username (#143).
+First sign-in binds `oidc_sub`; it does not grant Membership. This applies
+to launch activation too (#154). There is no roster of pre-launch Members
+to import from Mailchimp or Plex.
+
+JIT can still create a missing portal row on a verified first login. It
+checks the SSO group and live directory identity, not Invite history. This
+is a recovery path, not a reason to add people to LLDAP by hand. The group
+gate alone does not terminate existing sessions. [ADR-0009](0009-ending-membership-and-reusing-usernames.md)
+requires an immediate portal block that also prevents JIT from recreating
+a departed Member's access.
+
+## Original consequences
 
 - **Revocation is one action.** Removing someone from `members` (or from LLDAP)
   ends their portal access without a second step in the portal.

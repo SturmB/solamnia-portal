@@ -1,0 +1,221 @@
+<?php
+
+use App\Actions\EndMembership;
+use App\Enums\DepartureReason;
+use App\Enums\DirectoryIdentityStatus;
+use App\Models\User;
+use App\Services\Lldap;
+use Illuminate\Auth\Access\AuthorizationException;
+use Illuminate\Support\Facades\Http;
+
+beforeEach(function (): void {
+    Http::preventStrayRequests();
+
+    config([
+        'services.lldap.base_url' => 'https://lldap',
+        'services.lldap.username' => 'solamnia-portal-svc',
+        'services.lldap.password' => 'svc-secret',
+    ]);
+});
+
+test('records a departure when a Member leaves', function (): void {
+    $this->freezeSecond();
+
+    $member = User::factory()->sso()->create();
+
+    $this->actingAs($member);
+
+    $departure = app(EndMembership::class)->leave($member);
+
+    expect($departure->fresh())
+        ->original_user_id->toBe($member->id)
+        ->username->toBe($member->username)
+        ->email->toBe($member->email)
+        ->oidc_sub->toBe($member->oidc_sub)
+        ->reason->toBe(DepartureReason::Leaving)
+        ->ended_at->toEqual(now());
+});
+
+test('the Admin cannot leave Solamnia', function (): void {
+    $admin = User::factory()->admin()->sso()->create();
+
+    $this->actingAs($admin);
+
+    expect(fn () => app(EndMembership::class)->leave($admin))
+        ->toThrow(AuthorizationException::class);
+
+    $this->assertDatabaseEmpty('departures');
+});
+
+test('a Member cannot leave on behalf of another Member', function (): void {
+    $member = User::factory()->sso()->create();
+    $otherMember = User::factory()->sso()->create();
+
+    $this->actingAs($member);
+
+    expect(fn () => app(EndMembership::class)->leave($otherMember))
+        ->toThrow(AuthorizationException::class);
+
+    $this->assertDatabaseEmpty('departures');
+});
+
+test('leaving twice returns the original departure', function (): void {
+    $this->freezeSecond();
+
+    $member = User::factory()->sso()->create();
+
+    $this->actingAs($member);
+
+    $action = app(EndMembership::class);
+
+    $first = $action->leave($member);
+
+    $this->travel(5)->minutes();
+
+    $second = $action->leave($member);
+
+    expect($second->is($first))->toBeTrue()
+        ->and($second->fresh()->ended_at)->toEqual($first->ended_at);
+
+    $this->assertDatabaseCount('departures', 1);
+});
+
+test('the Admin can remove a Member', function (?string $oidcSub): void {
+    $this->freezeSecond();
+
+    $admin = User::factory()->admin()->create();
+    $member = User::factory()->sso()->create([
+        'oidc_sub' => $oidcSub,
+    ]);
+
+    $this->actingAs($admin);
+
+    $departure = app(EndMembership::class)->remove($admin, $member);
+
+    expect($departure->fresh())
+        ->original_user_id->toBe($member->id)
+        ->username->toBe($member->username)
+        ->email->toBe($member->email)
+        ->oidc_sub->toBe($member->oidc_sub)
+        ->reason->toBe(DepartureReason::Removal)
+        ->ended_at->toEqual(now());
+})->with([
+    'before first SSO login' => [null],
+    'after first SSO login' => ['authelia-sub-1'],
+]);
+
+test('unauthorized Removal is refused', function (
+    string $authenticated,
+    string $initiator,
+    string $target,
+): void {
+    $users = [
+        'admin' => User::factory()->admin()->create(),
+        'member' => User::factory()->sso()->create(),
+        'other' => User::factory()->sso()->create(),
+    ];
+
+    $this->actingAs($users[$authenticated]);
+
+    expect(fn () => app(EndMembership::class)->remove(
+        $users[$initiator],
+        $users[$target],
+    ))->toThrow(AuthorizationException::class);
+
+    $this->assertDatabaseEmpty('departures');
+})->with([
+    'impersonating the Admin' => ['member', 'admin', 'other'],
+    'non-Admin initiating Removal' => ['member', 'member', 'other'],
+    'Admin removing themselves' => ['admin', 'admin', 'admin'],
+]);
+
+test('a departure matches the directory identity before first SSO login', function (
+    string $username,
+    string $email,
+    DirectoryIdentityStatus $expectedStatus,
+): void {
+    Http::fake([
+        'lldap/auth/simple/login' => Http::response(['token' => 'jwt-abc']),
+        'lldap/api/graphql' => Http::response([
+            'data' => [
+                'users' => [
+                    ['id' => $username, 'email' => $email],
+                ],
+            ],
+        ]),
+    ]);
+
+    $admin = User::factory()->admin()->create();
+    $member = User::factory()->sso()->create([
+        'username' => 'alice',
+        'email' => 'alice@example.com',
+        'oidc_sub' => null,
+    ]);
+
+    $this->actingAs($admin);
+
+    $departure = app(EndMembership::class)->remove($admin, $member);
+
+    expect($departure->checkDirectoryIdentity(app(Lldap::class)))
+        ->toBe($expectedStatus);
+})->with([
+    'matching identity' => ['alice', 'Alice@example.com', DirectoryIdentityStatus::Verified],
+    'different username' => ['bob', 'alice@example.com', DirectoryIdentityStatus::NeedsReview],
+    'different email' => ['alice', 'bob@example.com', DirectoryIdentityStatus::NeedsReview],
+]);
+
+test('a missing username requires Admin review without contacting LLDAP', function (): void {
+    $admin = User::factory()->admin()->create();
+    $member = User::factory()->sso()->create([
+        'username' => null,
+    ]);
+
+    $this->actingAs($admin);
+
+    $departure = app(EndMembership::class)->remove($admin, $member);
+
+    expect($departure->checkDirectoryIdentity(app(Lldap::class)))
+        ->toBe(DirectoryIdentityStatus::NeedsReview);
+});
+
+test('a directory lookup distinguishes absence from malformed responses', function (
+    ?array $users,
+    DirectoryIdentityStatus $expectedStatus,
+): void {
+    Http::fake([
+        'lldap/auth/simple/login' => Http::response(['token' => 'jwt-abc']),
+        'lldap/api/graphql' => Http::response([
+            'data' => ['users' => $users],
+        ]),
+    ]);
+
+    $admin = User::factory()->admin()->create();
+    $member = User::factory()->sso()->create();
+
+    $this->actingAs($admin);
+
+    $departure = app(EndMembership::class)->remove($admin, $member);
+
+    expect($departure->checkDirectoryIdentity(app(Lldap::class)))
+        ->toBe($expectedStatus);
+})->with([
+    'empty list' => [[], DirectoryIdentityStatus::Absent],
+    'null list' => [null, DirectoryIdentityStatus::NeedsReview],
+    'null entry' => [[null], DirectoryIdentityStatus::NeedsReview],
+]);
+
+test('an unreachable directory requires Admin review', function (): void {
+    Http::fake([
+        'lldap/*' => Http::failedConnection(),
+    ]);
+
+    $admin = User::factory()->admin()->create();
+    $member = User::factory()->sso()->create();
+
+    $this->actingAs($admin);
+
+    $departure = app(EndMembership::class)->remove($admin, $member);
+
+    expect($departure->checkDirectoryIdentity(app(Lldap::class)))
+        ->toBe(DirectoryIdentityStatus::NeedsReview);
+});

@@ -8,7 +8,20 @@ therefore **unused for members**. Chosen to give one member identity across all
 opened Solamnia services (provider-agnostic — survives a Plex → Jellyfin
 switch), over self-contained Fortify auth, WorkOS, or Plex OAuth.
 
-## Consequences
+## Amendment (2026-12-26): Invite-only onboarding
+
+The initial password and manual fallback described below are historical.
+[ADR-0007](0007-invitee-sets-password-at-acceptance.md) defines the current
+order: the invitee chooses a password, the portal provisions LLDAP, then
+consumes the Invite. If provisioning fails, the Admin is alerted and the
+invitee can retry. The Admin does not routinely create or edit directory
+accounts. The break-glass login is for Admin access, not Member signup.
+
+The existing community also joins by Invite (#154). Only ordinary Invites
+request a Plex share. The launch flow leaves existing shares alone because
+a Newsletter address need not identify the person's Plex account.
+
+## Original consequences
 
 - The SSO infrastructure (LLDAP + Authelia) is stood up **before** the portal's
   member features are built. The portal is built against live infra, once.
