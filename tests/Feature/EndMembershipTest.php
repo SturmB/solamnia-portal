@@ -8,6 +8,16 @@ use App\Services\Lldap;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Support\Facades\Http;
 
+beforeEach(function (): void {
+    Http::preventStrayRequests();
+
+    config([
+        'services.lldap.base_url' => 'https://lldap',
+        'services.lldap.username' => 'solamnia-portal-svc',
+        'services.lldap.password' => 'svc-secret',
+    ]);
+});
+
 test('records a departure when a Member leaves', function () {
     $this->freezeSecond();
 
@@ -124,14 +134,6 @@ test('a departure matches the directory identity before first SSO login', functi
     string $email,
     DirectoryIdentityStatus $expectedStatus,
 ): void {
-    Http::preventStrayRequests();
-
-    config([
-        'services.lldap.base_url' => 'https://lldap',
-        'services.lldap.username' => 'solamnia-portal-svc',
-        'services.lldap.password' => 'svc-secret',
-    ]);
-
     Http::fake([
         'lldap/auth/simple/login' => Http::response(['token' => 'jwt-abc']),
         'lldap/api/graphql' => Http::response([
@@ -163,8 +165,6 @@ test('a departure matches the directory identity before first SSO login', functi
 ]);
 
 test('a missing username requires Admin review without contacting LLDAP', function (): void {
-    Http::preventStrayRequests();
-
     $admin = User::factory()->admin()->create();
     $member = User::factory()->sso()->create([
         'username' => null,
@@ -179,14 +179,6 @@ test('a missing username requires Admin review without contacting LLDAP', functi
 });
 
 test('a directory identity is absent when LLDAP finds no matching account', function (): void {
-    Http::preventStrayRequests();
-
-    config([
-        'services.lldap.base_url' => 'https://lldap',
-        'services.lldap.username' => 'solamnia-portal-svc',
-        'services.lldap.password' => 'svc-secret',
-    ]);
-
     Http::fake([
         'lldap/auth/simple/login' => Http::response(['token' => 'jwt-abc']),
         'lldap/api/graphql' => Http::response([
