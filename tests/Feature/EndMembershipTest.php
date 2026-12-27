@@ -122,8 +122,27 @@ test('unauthorized Removal is refused', function (
 test('a departure matches the directory identity before first SSO login', function (
     string $username,
     string $email,
-    bool $matches,
+    DirectoryIdentityStatus $expectedStatus,
 ): void {
+    Http::preventStrayRequests();
+
+    config([
+        'services.lldap.base_url' => 'https://lldap',
+        'services.lldap.username' => 'solamnia-portal-svc',
+        'services.lldap.password' => 'svc-secret',
+    ]);
+
+    Http::fake([
+        'lldap/auth/simple/login' => Http::response(['token' => 'jwt-abc']),
+        'lldap/api/graphql' => Http::response([
+            'data' => [
+                'users' => [
+                    ['id' => $username, 'email' => $email],
+                ],
+            ],
+        ]),
+    ]);
+
     $admin = User::factory()->admin()->create();
     $member = User::factory()->sso()->create([
         'username' => 'alice',
@@ -135,14 +154,12 @@ test('a departure matches the directory identity before first SSO login', functi
 
     $departure = app(EndMembership::class)->remove($admin, $member);
 
-    expect($departure->matchesDirectoryUser([
-        'id' => $username,
-        'email' => $email,
-    ]))->toBe($matches);
+    expect($departure->checkDirectoryIdentity(app(Lldap::class)))
+        ->toBe($expectedStatus);
 })->with([
-    'matching identity' => ['alice', 'Alice@example.com', true],
-    'different username' => ['bob', 'alice@example.com', false],
-    'different email' => ['alice', 'bob@example.com', false],
+    'matching identity' => ['alice', 'Alice@example.com', DirectoryIdentityStatus::Verified],
+    'different username' => ['bob', 'alice@example.com', DirectoryIdentityStatus::NeedsReview],
+    'different email' => ['alice', 'bob@example.com', DirectoryIdentityStatus::NeedsReview],
 ]);
 
 test('a missing username requires Admin review without contacting LLDAP', function (): void {
