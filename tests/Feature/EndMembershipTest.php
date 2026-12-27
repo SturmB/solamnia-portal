@@ -178,11 +178,14 @@ test('a missing username requires Admin review without contacting LLDAP', functi
         ->toBe(DirectoryIdentityStatus::NeedsReview);
 });
 
-test('a directory identity is absent when LLDAP finds no matching account', function (): void {
+test('a directory lookup distinguishes absence from malformed responses', function (
+    ?array $users,
+    DirectoryIdentityStatus $expectedStatus,
+): void {
     Http::fake([
         'lldap/auth/simple/login' => Http::response(['token' => 'jwt-abc']),
         'lldap/api/graphql' => Http::response([
-            'data' => ['users' => []],
+            'data' => ['users' => $users],
         ]),
     ]);
 
@@ -194,8 +197,12 @@ test('a directory identity is absent when LLDAP finds no matching account', func
     $departure = app(EndMembership::class)->remove($admin, $member);
 
     expect($departure->checkDirectoryIdentity(app(Lldap::class)))
-        ->toBe(DirectoryIdentityStatus::Absent);
-});
+        ->toBe($expectedStatus);
+})->with([
+    'empty list' => [[], DirectoryIdentityStatus::Absent],
+    'null list' => [null, DirectoryIdentityStatus::NeedsReview],
+    'null entry' => [[null], DirectoryIdentityStatus::NeedsReview],
+]);
 
 test('an unreachable directory requires Admin review', function (): void {
     Http::fake([
