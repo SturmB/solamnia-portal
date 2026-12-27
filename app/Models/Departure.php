@@ -17,6 +17,15 @@ use Override;
 ])]
 class Departure extends Model
 {
+    /**
+     * @param  array{id: string, email: string}  $directoryUser
+     */
+    public function matchesDirectoryUser(array $directoryUser): bool
+    {
+        return $this->username === $directoryUser['id']
+            && strcasecmp($this->email, $directoryUser['email']) === 0;
+    }
+
     #[Override]
     protected function casts(): array
     {
