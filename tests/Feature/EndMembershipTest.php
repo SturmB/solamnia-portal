@@ -2,8 +2,11 @@
 
 use App\Actions\EndMembership;
 use App\Enums\DepartureReason;
+use App\Enums\DirectoryIdentityStatus;
 use App\Models\User;
+use App\Services\Lldap;
 use Illuminate\Auth\Access\AuthorizationException;
+use Illuminate\Support\Facades\Http;
 
 test('records a departure when a Member leaves', function () {
     $this->freezeSecond();
@@ -141,3 +144,19 @@ test('a departure matches the directory identity before first SSO login', functi
     'different username' => ['bob', 'alice@example.com', false],
     'different email' => ['alice', 'bob@example.com', false],
 ]);
+
+test('a missing username requires Admin review without contacting LLDAP', function (): void {
+    Http::preventStrayRequests();
+
+    $admin = User::factory()->admin()->create();
+    $member = User::factory()->sso()->create([
+        'username' => null,
+    ]);
+
+    $this->actingAs($admin);
+
+    $departure = app(EndMembership::class)->remove($admin, $member);
+
+    expect($departure->checkDirectoryIdentity(app(Lldap::class)))
+        ->toBe(DirectoryIdentityStatus::NeedsReview);
+});
