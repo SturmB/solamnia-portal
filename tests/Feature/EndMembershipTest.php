@@ -67,11 +67,13 @@ test('leaving twice returns the original departure', function (): void {
     $this->assertDatabaseCount('departures', 1);
 });
 
-test('the Admin can remove a Member', function (): void {
+test('the Admin can remove a Member', function (?string $oidcSub): void {
     $this->freezeSecond();
 
     $admin = User::factory()->admin()->create();
-    $member = User::factory()->sso()->create();
+    $member = User::factory()->sso()->create([
+        'oidc_sub' => $oidcSub,
+    ]);
 
     $this->actingAs($admin);
 
@@ -84,7 +86,10 @@ test('the Admin can remove a Member', function (): void {
         ->oidc_sub->toBe($member->oidc_sub)
         ->reason->toBe(DepartureReason::Removal)
         ->ended_at->toEqual(now());
-});
+})->with([
+    'before first SSO login' => [null],
+    'after first SSO login' => ['authelia-sub-1'],
+]);
 
 test('unauthorized Removal is refused', function (
     string $authenticated,
