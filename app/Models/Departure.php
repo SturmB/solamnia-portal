@@ -31,13 +31,15 @@ class Departure extends Model
             return DirectoryIdentityStatus::Absent;
         }
 
-        return DirectoryIdentityStatus::NeedsReview;
+        return $this->matchesDirectoryUser($directoryUser)
+            ? DirectoryIdentityStatus::Verified
+            : DirectoryIdentityStatus::NeedsReview;
     }
 
     /**
      * @param  array{id: string, email: string}  $directoryUser
      */
-    public function matchesDirectoryUser(array $directoryUser): bool
+    private function matchesDirectoryUser(array $directoryUser): bool
     {
         return $this->username === $directoryUser['id']
             && strcasecmp($this->email, $directoryUser['email']) === 0;
