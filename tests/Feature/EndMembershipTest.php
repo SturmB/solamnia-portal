@@ -18,7 +18,7 @@ beforeEach(function (): void {
     ]);
 });
 
-test('records a departure when a Member leaves', function () {
+test('records a departure when a Member leaves', function (): void {
     $this->freezeSecond();
 
     $member = User::factory()->sso()->create();
