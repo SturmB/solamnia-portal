@@ -7,6 +7,7 @@ use App\Models\Departure;
 use App\Models\User;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 
 class EndMembership
 {
@@ -39,6 +40,9 @@ class EndMembership
                 'ended_at' => now(),
             ]
         );
+
+        $member->setRememberToken(Str::random(60));
+        $member->save();
 
         DB::table('sessions')->where('user_id', $member->id)->delete();
 
