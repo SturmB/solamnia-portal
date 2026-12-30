@@ -1,6 +1,9 @@
 <?php
 
+use App\Actions\EndMembership;
 use App\Models\User;
+use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Cookie;
 use Laravel\Fortify\Features;
 
 test('login screen can be rendered', function (): void {
@@ -84,6 +87,24 @@ test('users can logout', function (): void {
     $response = $this->actingAs($user)->post(route('logout'));
 
     $response->assertRedirect(route('home'));
+
+    $this->assertGuest();
+});
+
+test('a remembered login cannot restore access after leaving', function (): void {
+    $member = User::factory()->sso()->create();
+
+    Auth::login($member, remember: true);
+    $cookie = Cookie::queued(Auth::guard()->getRecallerName());
+
+    app(EndMembership::class)->leave($member);
+
+    $this->flushSession();
+    Auth::forgetGuards();
+
+    $this->withCookie($cookie->getName(), $cookie->getValue())
+        ->get(route('kb.index'))
+        ->assertRedirectToRoute('login');
 
     $this->assertGuest();
 });
