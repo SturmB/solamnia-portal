@@ -6,6 +6,7 @@ use App\Enums\DepartureReason;
 use App\Models\Departure;
 use App\Models\User;
 use Illuminate\Auth\Access\AuthorizationException;
+use Illuminate\Support\Facades\DB;
 
 class EndMembership
 {
@@ -28,7 +29,7 @@ class EndMembership
 
     private function recordDeparture(User $member, DepartureReason $reason): Departure
     {
-        return Departure::firstOrCreate(
+        $departure = Departure::firstOrCreate(
             ['original_user_id' => $member->id],
             [
                 'username' => $member->username,
@@ -38,5 +39,9 @@ class EndMembership
                 'ended_at' => now(),
             ]
         );
+
+        DB::table('sessions')->where('user_id', $member->id)->delete();
+
+        return $departure;
     }
 }
