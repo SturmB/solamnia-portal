@@ -6,6 +6,7 @@ use App\Enums\DirectoryIdentityStatus;
 use App\Models\User;
 use App\Services\Lldap;
 use Illuminate\Auth\Access\AuthorizationException;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
 
 beforeEach(function (): void {
@@ -103,6 +104,40 @@ test('the Admin can remove a Member', function (?string $oidcSub): void {
     'before first SSO login' => [null],
     'after first SSO login' => ['authelia-sub-1'],
 ]);
+
+test('removing a Member invalidates only their sessions', function (): void {
+    $admin = User::factory()->admin()->create();
+    $member = User::factory()->sso()->create();
+    $otherMember = User::factory()->sso()->create();
+
+    $this->actingAs($admin);
+
+    DB::table('sessions')->insert([
+        [
+            'id' => 'desktop',
+            'user_id' => $member->id,
+            'payload' => '',
+            'last_activity' => now()->timestamp,
+        ],
+        [
+            'id' => 'phone',
+            'user_id' => $member->id,
+            'payload' => '',
+            'last_activity' => now()->timestamp,
+        ],
+        [
+            'id' => 'other',
+            'user_id' => $otherMember->id,
+            'payload' => '',
+            'last_activity' => now()->timestamp,
+        ],
+    ]);
+
+    app(EndMembership::class)->remove($admin, $member);
+
+    $this->assertDatabaseMissing('sessions', ['user_id' => $member->id]);
+    $this->assertDatabaseHas('sessions', ['user_id' => $otherMember->id]);
+});
 
 test('unauthorized Removal is refused', function (
     string $authenticated,
