@@ -109,6 +109,21 @@ test('a remembered login cannot restore access after leaving', function (): void
     $this->assertGuest();
 });
 
+test('an existing session cannot retain access after leaving', function (): void {
+    $member = User::factory()->sso()->create();
+
+    Auth::login($member);
+
+    app(EndMembership::class)->leave($member);
+
+    Auth::forgetGuards();
+
+    $this->get(route('kb.index'))
+        ->assertRedirectToRoute('login');
+
+    $this->assertGuest();
+});
+
 test('the break-glass door lives at its own address with a password form', function (): void {
     $this->get('/backup/login')
         ->assertOk()
