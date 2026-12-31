@@ -1,12 +1,9 @@
 <?php
 
-use App\Exceptions\LldapException;
+use App\Actions\EndMembership;
 use App\Livewire\Actions\Logout;
-use App\Models\Subscriber;
 use App\Rules\CurrentLldapPassword;
-use App\Services\Lldap;
 use App\Services\Pushover;
-use Illuminate\Support\Facades\DB;
 use Livewire\Component;
 
 new class extends Component {
@@ -15,7 +12,7 @@ new class extends Component {
     /**
      * Delete the currently authenticated user.
      */
-    public function deleteUser(Logout $logout, Lldap $lldap, Pushover $pushover): void
+    public function deleteUser(Logout $logout, EndMembership $endMembership, Pushover $pushover): void
     {
         $member = auth()->user();
 
@@ -29,25 +26,9 @@ new class extends Component {
             $this->reset('password');
         }
 
-        try {
-            $lldap->deleteUser($member->username);
-        } catch (LldapException $e) {
-            report($e);
-
-            $this->addError('leaving', __("We couldn't complete your request to leave Solamnia. Please try again in a few minutes."));
-
-            return;
-        }
+        $endMembership->leave($member);
 
         $logout();
-
-        DB::transaction(function () use ($member): void {
-            $member->notifications()->delete();
-
-            Subscriber::where('email', $member->email)->delete();
-
-            $member->delete();
-        });
 
         $pushover->send('Member left Solamnia', "{$member->name} ({$member->email}) left — remove their Plex share.");
 
@@ -64,8 +45,6 @@ new class extends Component {
                 {{ __("Leaving permanently removes your Solamnia identity and newsletter subscription. You'll lose access to Solamnia's services. This cannot be undone.") }}
             </flux:subheading>
         </div>
-
-        <flux:error name="leaving" />
 
         <flux:input wire:model="password" :label="__('Current password')" type="password" autocomplete="current-password"
             required viewable />

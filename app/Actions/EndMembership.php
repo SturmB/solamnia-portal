@@ -46,7 +46,11 @@ class EndMembership
             ]
         );
 
-        $member->delete();
+        // Delete by query: logging out saves this same object, which would
+        // insert the account again if the model knew it had been deleted.
+        // Using this instead of `$member->delete()` ensures the model
+        // doesn't know it has been deleted.
+        User::whereKey($member->id)->delete();
         DB::table('sessions')->where('user_id', $member->id)->delete();
         $member->notifications()->delete();
         Subscriber::where('email', $member->email)->delete();
