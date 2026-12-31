@@ -81,7 +81,9 @@ class SsoCallbackController extends Controller
             // A departed Member returns only through a new Invite, even while
             // their directory entry awaits cleanup (ADR-0009).
             abort_if(
-                Departure::where('oidc_sub', $claims->getId())->exists(),
+                Departure::where('oidc_sub', $claims->getId())
+                    ->orWhere('username', $claims->preferred_username)
+                    ->exists(),
                 403,
                 __('You are not a Member of the portal. Contact the Admin.'),
             );
