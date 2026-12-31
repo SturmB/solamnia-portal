@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Exceptions\LldapException;
+use App\Models\Departure;
 use App\Models\User;
 use App\Services\Lldap;
 use Illuminate\Http\RedirectResponse;
@@ -77,6 +78,14 @@ class SsoCallbackController extends Controller
         }
 
         if (! $member->exists) {
+            // A departed Member returns only through a new Invite, even while
+            // their directory entry awaits cleanup (ADR-0009).
+            abort_if(
+                Departure::where('oidc_sub', $claims->getId())->exists(),
+                403,
+                __('You are not a Member of the portal. Contact the Admin.'),
+            );
+
             // Stamped, not confirmed: the address was asserted by the Admin in
             // the directory, a stronger claim than a self-service loop.
             $member->email_verified_at = now();
