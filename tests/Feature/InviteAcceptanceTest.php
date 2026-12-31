@@ -147,7 +147,7 @@ it('queues the media-server invite after acceptance', function (): void {
         'password' => 'correct horse battery staple',
     ])->assertRedirectToRoute('auth.redirect');
 
-    Queue::assertPushed(ShareMediaLibraries::class, fn (ShareMediaLibraries $job): bool => $job->email === 'sturm@example.com');
+    Queue::assertPushed(ShareMediaLibraries::class, fn (ShareMediaLibraries $job): bool => $job->member->email === 'sturm@example.com');
 });
 
 it('mentions the coming Plex invite only when the media server is configured', function (?string $token, ?string $inviter, ?string $expected): void {

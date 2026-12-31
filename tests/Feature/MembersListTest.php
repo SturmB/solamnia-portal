@@ -32,7 +32,7 @@ it('dispatches the media-server job for the chosen Member', function (): void {
         ->callAction(TestAction::make('retryMediaServer')->table($member))
         ->assertNotified();
 
-    Queue::assertPushed(ShareMediaLibraries::class, fn (ShareMediaLibraries $job): bool => $job->email === $member->email);
+    Queue::assertPushed(ShareMediaLibraries::class, fn (ShareMediaLibraries $job): bool => $job->member->is($member));
 });
 
 it('drops a queued media-server share when the Member departs', function (): void {

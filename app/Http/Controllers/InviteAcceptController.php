@@ -106,7 +106,7 @@ class InviteAcceptController extends Controller
                 'email_verified_at' => now(),
             ])),
             fn (Throwable $e) => $this->reportFollowUp(
-                "Could not write the users row for {$invite->email} ({$username}). Verify account ownership manually using the accepted Invite.",
+                "Could not write the users row for {$invite->email} ({$username}). Verify account ownership manually using the accepted Invite, then share the libraries with them by hand.",
                 $e,
             ),
         );
@@ -119,13 +119,15 @@ class InviteAcceptController extends Controller
             ),
         );
 
-        rescue(
-            fn () => ShareMediaLibraries::dispatch($invite->email),
-            fn (Throwable $e) => $this->reportFollowUp(
-                "Could not queue the media-server share for {$invite->email} ({$username}). Share the libraries with them by hand.",
-                $e,
-            ),
-        );
+        if ($member !== null) {
+            rescue(
+                fn () => ShareMediaLibraries::dispatch($member),
+                fn (Throwable $e) => $this->reportFollowUp(
+                    "Could not queue the media-server share for {$invite->email} ({$username}). Share the libraries with them by hand.",
+                    $e,
+                ),
+            );
+        }
 
         if ($member !== null && $mediaServer->isConfigured()) {
             rescue(
