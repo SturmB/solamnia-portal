@@ -1,5 +1,6 @@
 <?php
 
+use App\Models\Departure;
 use App\Models\Subscriber;
 use App\Models\User;
 use App\Notifications\MediaServerInviteComing;
@@ -14,11 +15,14 @@ use Mockery\MockInterface;
 /**
  * @param  array<string, mixed>  $response
  */
-function fakeLldapDeletion(array $response): void
+function fakeLldapDeletion(User $member, array $response): void
 {
     Http::fake([
         'lldap/auth/simple/login' => Http::response(['token' => 'jwt-abc']),
-        'lldap/api/graphql' => Http::response($response),
+        'lldap/api/graphql' => Http::sequence([
+            ['data' => ['users' => [['id' => $member->username, 'email' => $member->email]]]],
+            Http::response($response),
+        ]),
         'api.pushover.net/*' => Http::response(),
     ]);
 }
@@ -74,11 +78,12 @@ test('a Member can leave Solamnia', function (): void {
         $mock->shouldReceive('bind')->once()->andReturnTrue();
     });
 
-    fakeLldapDeletion([
-        'data' => ['deleteUser' => ['ok' => true]],
-    ]);
-
     $member = User::factory()->sso()->create();
+
+    fakeLldapDeletion(
+        $member,
+        ['data' => ['deleteUser' => ['ok' => true]]]
+    );
 
     $passkey = $member->passkeys()->create([
         'name' => 'Test passkey',
@@ -155,14 +160,14 @@ test('a Member is offered the option to leave Solamnia', function (): void {
         ->not->toContain('Delete account');
 });
 
-test('an LLDAP deletion failure leaves the Membership intact', function (array $response): void {
+test('an LLDAP deletion failure does not stop a Member from leaving', function (array $response): void {
     $this->mock(LdapConnection::class, function (MockInterface $mock): void {
         $mock->shouldReceive('bind')->once()->andReturnTrue();
     });
 
-    fakeLldapDeletion($response);
-
     $member = User::factory()->sso()->create();
+
+    fakeLldapDeletion($member, $response);
 
     $subscriber = Subscriber::factory()->create([
         'email' => $member->email,
@@ -176,21 +181,20 @@ test('an LLDAP deletion failure leaves the Membership intact', function (array $
     Livewire::test('pages::settings.delete-user-modal')
         ->set('password', 'correct horse battery staple')
         ->call('deleteUser')
-        ->assertHasErrors('leaving')
-        ->assertHasNoErrors('password')
-        ->assertSeeText('Please try again in a few minutes.')
-        ->assertSet('password', '');
+        ->assertHasNoErrors()
+        ->assertRedirectToRoute('home');
 
-    $this->assertModelExists($member);
-    $this->assertModelExists($subscriber);
-    $this->assertModelExists($notification);
-    $this->assertAuthenticatedAs($member);
+    $this->assertModelMissing($member);
+    $this->assertModelMissing($subscriber);
+    $this->assertModelMissing($notification);
+    $this->assertGuest();
+    expect(Departure::sole()->directory_cleaned_at)->toBeNull();
 
     Http::assertSent(fn (Request $request): bool => Str::endsWith($request->url(), '/api/graphql')
         && Str::contains($request['query'], 'deleteUser')
     );
 
-    Http::assertNotSent(fn (Request $request): bool => Str::contains($request->url(), 'api.pushover.net')
+    Http::assertSent(fn (Request $request): bool => Str::contains($request->url(), 'api.pushover.net')
     );
 })->with([
     'GraphQL error' => [
