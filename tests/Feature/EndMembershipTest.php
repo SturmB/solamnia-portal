@@ -8,6 +8,7 @@ use App\Models\User;
 use App\Notifications\MediaServerInviteComing;
 use App\Services\Lldap;
 use Illuminate\Auth\Access\AuthorizationException;
+use Illuminate\Http\Client\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
 
@@ -277,3 +278,65 @@ test('an unreachable directory requires Admin review', function (): void {
     expect($departure->checkDirectoryIdentity(app(Lldap::class)))
         ->toBe(DirectoryIdentityStatus::NeedsReview);
 });
+
+test('ending a Membership deletes only a verified LLDAP entry', function (
+    array $responses,
+    int $deletions,
+    bool $cleaned,
+): void {
+    Http::fake([
+        'lldap/auth/simple/login' => Http::response(['token' => 'jwt-abc']),
+        'lldap/api/graphql' => Http::sequence($responses),
+    ]);
+
+    $admin = User::factory()->admin()->create();
+    $member = User::factory()->sso()->create([
+        'username' => 'alice',
+        'email' => 'alice@example.com',
+    ]);
+
+    $this->actingAs($admin);
+
+    $departure = app(EndMembership::class)->remove($admin, $member);
+
+    $deleteRequests = Http::recorded(fn (Request $request): bool => $request->url() === 'https://lldap/api/graphql'
+        && str_contains($request['query'], 'deleteUser')
+        && $request['variables'] === ['userId' => 'alice']);
+
+    expect($deleteRequests)->toHaveCount($deletions)
+        ->and($departure->fresh()->directory_cleaned_at !== null)->toBe($cleaned);
+
+    $this->assertModelMissing($member);
+})->with([
+    'verified and deleted' => [
+        [
+            ['data' => ['users' => [['id' => 'alice', 'email' => 'alice@example.com']]]],
+            ['data' => ['deleteUser' => ['ok' => true]]],
+        ],
+        1,
+        true,
+    ],
+    'already absent' => [
+        [['data' => ['users' => []]]],
+        0,
+        true,
+    ],
+    'different email' => [
+        [['data' => ['users' => [['id' => 'alice', 'email' => 'someone-else@example.com']]]]],
+        0,
+        false,
+    ],
+    'failed lookup' => [
+        [['errors' => [['message' => 'Lookup failed']]]],
+        0,
+        false,
+    ],
+    'failed deletion' => [
+        [
+            ['data' => ['users' => [['id' => 'alice', 'email' => 'alice@example.com']]]],
+            ['errors' => [['message' => 'Deletion failed']]],
+        ],
+        1,
+        false,
+    ],
+]);
