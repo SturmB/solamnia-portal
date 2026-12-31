@@ -404,7 +404,7 @@ it('adopts an existing unsubscribed Subscriber without resubscribing them', func
         ->and($unsubscribed->fresh()->name)->toBe('Old Name');
 });
 
-it('keeps the success response when a follow-up throws, and reports it', function (string $model, string $survivor): void {
+it('keeps the success response when a follow-up throws, and reports it', function (string $model, string $survivor, int $queuedShares): void {
     Exceptions::fake();
     $model::creating(fn () => throw new RuntimeException('Table on fire'));
     fakeLldapProvisioning();
@@ -424,9 +424,10 @@ it('keeps the success response when a follow-up throws, and reports it', functio
     Http::assertSent(fn ($request): bool => Str::contains($request->url(), 'pushover')
         && $request['priority'] === 1
         && Str::contains($request['message'], 'Table on fire'));
+    Queue::assertPushed(ShareMediaLibraries::class, $queuedShares);
 })->with([
-    'users row' => [User::class, Subscriber::class],
-    'Subscriber' => [Subscriber::class, User::class],
+    'users row' => [User::class, Subscriber::class, 0],
+    'Subscriber' => [Subscriber::class, User::class, 1],
 ]);
 
 it('keeps the success response when the media-server notice fails, and reports it', function (): void {
