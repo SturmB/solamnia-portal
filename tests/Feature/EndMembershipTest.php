@@ -3,7 +3,9 @@
 use App\Actions\EndMembership;
 use App\Enums\DepartureReason;
 use App\Enums\DirectoryIdentityStatus;
+use App\Models\Subscriber;
 use App\Models\User;
+use App\Notifications\MediaServerInviteComing;
 use App\Services\Lldap;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Support\Facades\DB;
@@ -137,6 +139,27 @@ test('removing a Member invalidates only their sessions', function (): void {
 
     $this->assertDatabaseMissing('sessions', ['user_id' => $member->id]);
     $this->assertDatabaseHas('sessions', ['user_id' => $otherMember->id]);
+});
+
+test('removing a Member clears only their notifications and Subscriber enrollment', function (): void {
+    $admin = User::factory()->admin()->create();
+    $member = User::factory()->sso()->create();
+    $otherMember = User::factory()->sso()->create();
+
+    foreach ([$member, $otherMember] as $user) {
+        Subscriber::factory()->create(['email' => $user->email]);
+        $user->notify(new MediaServerInviteComing);
+    }
+
+    $this->actingAs($admin);
+
+    $departure = app(EndMembership::class)->remove($admin, $member);
+
+    $this->assertModelExists($departure);
+    $this->assertDatabaseMissing('notifications', ['notifiable_id' => $member->id]);
+    $this->assertDatabaseMissing('subscribers', ['email' => $member->email]);
+    $this->assertDatabaseHas('notifications', ['notifiable_id' => $otherMember->id]);
+    $this->assertDatabaseHas('subscribers', ['email' => $otherMember->email]);
 });
 
 test('unauthorized Removal is refused', function (
