@@ -36,6 +36,7 @@ it('dispatches the media-server job for the chosen Member', function (): void {
 });
 
 it('drops a queued media-server share when the Member departs', function (): void {
+    fakeAbsentDirectoryUser();
     config(['queue.default' => 'database']);
 
     $mediaServer = $this->spy(MediaServer::class);

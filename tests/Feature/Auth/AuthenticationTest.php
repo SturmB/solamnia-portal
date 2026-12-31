@@ -92,6 +92,7 @@ test('users can logout', function (): void {
 });
 
 test('a remembered login cannot restore access after leaving', function (): void {
+    fakeAbsentDirectoryUser();
     $member = User::factory()->sso()->create();
 
     Auth::login($member, remember: true);
@@ -110,6 +111,7 @@ test('a remembered login cannot restore access after leaving', function (): void
 });
 
 test('an existing session cannot retain access after leaving', function (): void {
+    fakeAbsentDirectoryUser();
     $member = User::factory()->sso()->create();
 
     Auth::login($member);
@@ -125,6 +127,7 @@ test('an existing session cannot retain access after leaving', function (): void
 });
 
 test('a backup login cannot restore access after leaving', function (): void {
+    fakeAbsentDirectoryUser();
     $member = User::factory()->sso()->create(['password' => 'password']);
 
     $passkey = $member->passkeys()->create([

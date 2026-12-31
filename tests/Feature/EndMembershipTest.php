@@ -23,6 +23,7 @@ beforeEach(function (): void {
 });
 
 test('records a departure when a Member leaves', function (): void {
+    fakeAbsentDirectoryUser();
     $this->freezeSecond();
 
     $member = User::factory()->sso()->create();
@@ -64,6 +65,7 @@ test('a Member cannot leave on behalf of another Member', function (): void {
 });
 
 test('leaving twice returns the original departure', function (): void {
+    $this->mock(Lldap::class)->shouldReceive('findUser')->once()->andReturnNull();
     $this->freezeSecond();
 
     $member = User::factory()->sso()->create();
@@ -85,6 +87,7 @@ test('leaving twice returns the original departure', function (): void {
 });
 
 test('the Admin can remove a Member', function (?string $oidcSub): void {
+    fakeAbsentDirectoryUser();
     $this->freezeSecond();
 
     $admin = User::factory()->admin()->create();
@@ -109,6 +112,7 @@ test('the Admin can remove a Member', function (?string $oidcSub): void {
 ]);
 
 test('removing a Member invalidates only their sessions', function (): void {
+    fakeAbsentDirectoryUser();
     $admin = User::factory()->admin()->create();
     $member = User::factory()->sso()->create();
     $otherMember = User::factory()->sso()->create();
@@ -143,6 +147,7 @@ test('removing a Member invalidates only their sessions', function (): void {
 });
 
 test('removing a Member clears only their notifications and Subscriber enrollment', function (): void {
+    fakeAbsentDirectoryUser();
     $admin = User::factory()->admin()->create();
     $member = User::factory()->sso()->create();
     $otherMember = User::factory()->sso()->create();
