@@ -196,6 +196,36 @@ test('a departed Member who still exists in LLDAP cannot be recreated through SS
     'after first SSO login' => ['authelia-sub-1'],
 ]);
 
+test('a former Member can return through a new Invite', function (): void {
+    Departure::create([
+        'original_user_id' => 999,
+        'username' => 'testmember',
+        'email' => 'member@example.com',
+        'oidc_sub' => 'authelia-sub-1',
+        'reason' => DepartureReason::Leaving,
+        'ended_at' => now()->subYear(),
+    ]);
+
+    $member = User::factory()->create([
+        'username' => 'testmember',
+        'email' => 'member@example.com',
+        'password' => null,
+        'oidc_sub' => null,
+    ]);
+
+    fakeLldapUsers([
+        ['id' => 'testmember', 'email' => 'member@example.com'],
+    ]);
+
+    Socialite::fake('authelia', autheliaUser());
+
+    $this->get(route('auth.callback'))
+        ->assertRedirectToRoute('dashboard');
+
+    $this->assertAuthenticatedAs($member);
+    expect($member->fresh()->oidc_sub)->toBe('authelia-sub-1');
+});
+
 test('stale SSO claims cannot bind to a newly invited Member', function (): void {
     $member = User::factory()->create([
         'username' => 'testmember',
