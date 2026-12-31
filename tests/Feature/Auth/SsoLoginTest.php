@@ -1,5 +1,7 @@
 <?php
 
+use App\Enums\DepartureReason;
+use App\Models\Departure;
 use App\Models\User;
 use Illuminate\Support\Facades\Http;
 use Laravel\Socialite\Socialite;
@@ -167,6 +169,29 @@ test('a former Member cannot return through stale SSO claims', function (array $
         [['id' => 'testmember', 'email' => 'someone-else@example.com']],
     ],
 ]);
+
+test('stale SSO claims cannot recreate a departed Member who still exists in LLDAP', function (): void {
+    Departure::create([
+        'original_user_id' => 1,
+        'username' => 'testmember',
+        'email' => 'member@example.com',
+        'oidc_sub' => 'authelia-sub-1',
+        'reason' => DepartureReason::Leaving,
+        'ended_at' => now(),
+    ]);
+
+    fakeLldapUsers([
+        ['id' => 'testmember', 'email' => 'member@example.com'],
+    ]);
+
+    Socialite::fake('authelia', autheliaUser());
+
+    $this->get(route('auth.callback'))
+        ->assertForbidden();
+
+    $this->assertGuest();
+    $this->assertDatabaseCount('users', 0);
+});
 
 test('stale SSO claims cannot bind to a newly invited Member', function (): void {
     $member = User::factory()->create([
