@@ -124,6 +124,32 @@ test('an existing session cannot retain access after leaving', function (): void
     $this->assertGuest();
 });
 
+test('a backup login cannot restore access after leaving', function (): void {
+    $member = User::factory()->sso()->create(['password' => 'password']);
+
+    $passkey = $member->passkeys()->create([
+        'name' => 'Test passkey',
+        'credential_id' => 'test-credential',
+        'credential' => [],
+    ]);
+
+    Auth::login($member);
+
+    app(EndMembership::class)->leave($member);
+
+    $this->flushSession();
+    Auth::forgetGuards();
+
+    $this->assertModelMissing($passkey);
+
+    $this->post(route('login.store'), [
+        'email' => $member->email,
+        'password' => 'password',
+    ])->assertSessionHasErrors('email');
+
+    $this->assertGuest();
+});
+
 test('the break-glass door lives at its own address with a password form', function (): void {
     $this->get('/backup/login')
         ->assertOk()
