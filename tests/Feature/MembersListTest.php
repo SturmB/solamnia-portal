@@ -1,5 +1,7 @@
 <?php
 
+use App\Actions\EndMembership;
+use App\Contracts\MediaServer;
 use App\Filament\Resources\Members\Pages\ListMembers;
 use App\Jobs\ShareMediaLibraries;
 use App\Models\User;
@@ -31,4 +33,25 @@ it('dispatches the media-server job for the chosen Member', function (): void {
         ->assertNotified();
 
     Queue::assertPushed(ShareMediaLibraries::class, fn (ShareMediaLibraries $job): bool => $job->email === $member->email);
+});
+
+it('drops a queued media-server share when the Member departs', function (): void {
+    config(['queue.default' => 'database']);
+
+    $mediaServer = $this->spy(MediaServer::class);
+    $mediaServer->shouldReceive('isConfigured')->andReturnTrue();
+
+    $member = User::factory()->sso()->create();
+
+    livewire(ListMembers::class)
+        ->callAction(TestAction::make('retryMediaServer')->table($member));
+
+    $this->assertDatabaseCount('jobs', 1);
+
+    app(EndMembership::class)->remove($this->admin, $member);
+
+    $this->artisan('queue:work', ['--once' => true]);
+
+    $this->assertDatabaseEmpty('jobs');
+    $mediaServer->shouldNotHaveReceived('share');
 });
