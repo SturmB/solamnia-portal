@@ -6,6 +6,7 @@ use App\Enums\DepartureReason;
 use App\Enums\DirectoryIdentityStatus;
 use App\Exceptions\LldapException;
 use App\Models\Departure;
+use App\Models\Invite;
 use App\Models\Subscriber;
 use App\Models\User;
 use App\Services\Lldap;
@@ -52,6 +53,7 @@ class EndMembership
         // doesn't know it has been deleted.
         User::whereKey($member->id)->delete();
         DB::table('sessions')->where('user_id', $member->id)->delete();
+        Invite::query()->pending()->where('email', $member->email)->get()->each->revoke();
         $member->notifications()->delete();
         Subscriber::where('email', $member->email)->delete();
 
