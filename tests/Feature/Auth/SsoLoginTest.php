@@ -170,10 +170,13 @@ test('a former Member cannot return through stale SSO claims', function (array $
     ],
 ]);
 
-test('a departed Member who still exists in LLDAP cannot be recreated through SSO', function (?string $oidcSub): void {
+test('a departed Member who still exists in LLDAP cannot be recreated through SSO', function (
+    ?string $username,
+    ?string $oidcSub,
+): void {
     Departure::create([
         'original_user_id' => 1,
-        'username' => 'testmember',
+        'username' => $username,
         'email' => 'member@example.com',
         'oidc_sub' => $oidcSub,
         'reason' => DepartureReason::Leaving,
@@ -192,8 +195,8 @@ test('a departed Member who still exists in LLDAP cannot be recreated through SS
     $this->assertGuest();
     $this->assertDatabaseCount('users', 0);
 })->with([
-    'before first SSO login' => [null],
-    'after first SSO login' => ['authelia-sub-1'],
+    'before first SSO login' => ['testmember', null],
+    'after first SSO login' => [null, 'authelia-sub-1'],
 ]);
 
 test('a former Member can return through a new Invite', function (): void {

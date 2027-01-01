@@ -364,3 +364,29 @@ test('ending a Membership deletes only a verified LLDAP entry', function (
         false,
     ],
 ]);
+
+test('portal access ends before LLDAP is contacted', function (): void {
+    $admin = User::factory()->admin()->create();
+    $member = User::factory()->sso()->create();
+
+    DB::table('sessions')->insert([
+        'id' => 'desktop',
+        'user_id' => $member->id,
+        'payload' => '',
+        'last_activity' => now()->timestamp,
+    ]);
+
+    $this->mock(Lldap::class)
+        ->shouldReceive('findUser')
+        ->once()
+        ->andReturnUsing(function () use ($member): null {
+            $this->assertModelMissing($member);
+            $this->assertDatabaseMissing('sessions', ['user_id' => $member->id]);
+
+            return null;
+        });
+
+    $this->actingAs($admin);
+
+    app(EndMembership::class)->remove($admin, $member);
+});
