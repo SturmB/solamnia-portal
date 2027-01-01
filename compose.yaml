@@ -47,6 +47,9 @@ services:
                     - portal
         volumes:
             - storage-public:/var/www/html/storage/app/public
+            # Shared with `scheduler` and `worker`, so Laravel's logs survive a
+            # deploy and all three services write to the same files.
+            - storage-logs:/var/www/html/storage/logs
         depends_on:
             mysql:
                 condition: service_healthy
@@ -62,6 +65,8 @@ services:
         environment:
             MJML_NODE_PATH: /usr/local/bin
         entrypoint: ["php", "artisan", "schedule:work"]
+        volumes:
+            - storage-logs:/var/www/html/storage/logs
         # This container runs only the scheduler loop — no web server — so the base
         # image's HTTP healthcheck (curls localhost:8080/up) can never pass. Disable it
         # to avoid a permanent false "unhealthy". `restart: unless-stopped` still covers crashes.
@@ -88,6 +93,8 @@ services:
         # attempts and backoff, and the flag here would override them.
         entrypoint:
             ["php", "artisan", "queue:work", "--sleep=3", "--max-time=3600"]
+        volumes:
+            - storage-logs:/var/www/html/storage/logs
         # No web server in this container, so the base image's HTTP healthcheck
         # could never pass. Disable it; `restart: unless-stopped` covers crashes.
         healthcheck:
@@ -124,6 +131,7 @@ services:
 volumes:
     db-data:
     storage-public:
+    storage-logs:
 
 networks:
     # Pre-existing external network shared with the cloudflared stack, so the tunnel
