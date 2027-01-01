@@ -3,6 +3,8 @@
 use App\Actions\EndMembership;
 use App\Enums\DepartureReason;
 use App\Enums\DirectoryIdentityStatus;
+use App\Enums\InviteStatus;
+use App\Models\Invite;
 use App\Models\Subscriber;
 use App\Models\User;
 use App\Notifications\MediaServerInviteComing;
@@ -166,6 +168,23 @@ test('removing a Member clears only their notifications and Subscriber enrollmen
     $this->assertDatabaseMissing('subscribers', ['email' => $member->email]);
     $this->assertDatabaseHas('notifications', ['notifiable_id' => $otherMember->id]);
     $this->assertDatabaseHas('subscribers', ['email' => $otherMember->email]);
+});
+
+test('removing a Member revokes only their pending Invite', function (): void {
+    fakeAbsentDirectoryUser();
+
+    $admin = User::factory()->admin()->create();
+    $member = User::factory()->sso()->create();
+
+    $invite = Invite::factory()->create(['email' => $member->email]);
+    $otherInvite = Invite::factory()->create();
+
+    $this->actingAs($admin);
+
+    app(EndMembership::class)->remove($admin, $member);
+
+    expect($invite->fresh()->status())->toBe(InviteStatus::Revoked)
+        ->and($otherInvite->fresh()->status())->toBe(InviteStatus::Pending);
 });
 
 test('unauthorized Removal is refused', function (
