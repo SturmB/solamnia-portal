@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Exceptions\LldapException;
+use App\Models\Departure;
 use App\Models\User;
 use App\Services\Lldap;
 use Illuminate\Http\RedirectResponse;
@@ -45,6 +46,7 @@ class SsoCallbackController extends Controller
         );
 
         $email = Str::lower($claims->getEmail());
+        $username = $claims->preferred_username ?? null;
         $member = User::where('oidc_sub', $claims->getId())->first()
             ?? User::where('email', $email)->first()
             ?? new User;
@@ -59,7 +61,7 @@ class SsoCallbackController extends Controller
         );
 
         if ($member->oidc_sub === null) {
-            $username = $claims->preferred_username ?? abort(403);
+            abort_if($username === null, 403);
 
             try {
                 $directoryUser = $lldap->findUser($username);
@@ -77,6 +79,16 @@ class SsoCallbackController extends Controller
         }
 
         if (! $member->exists) {
+            // A departed Member returns only through a new Invite, even while
+            // their directory entry awaits cleanup (ADR-0009).
+            abort_if(
+                Departure::where('oidc_sub', $claims->getId())
+                    ->orWhere('username', $username)
+                    ->exists(),
+                403,
+                __('You are not a Member of the portal. Contact the Admin.'),
+            );
+
             // Stamped, not confirmed: the address was asserted by the Admin in
             // the directory, a stronger claim than a self-service loop.
             $member->email_verified_at = now();
@@ -86,7 +98,7 @@ class SsoCallbackController extends Controller
             'name' => $claims->getName(),
             'email' => $email,
             'oidc_sub' => $claims->getId(),
-            'username' => $claims->preferred_username ?? null,
+            'username' => $username,
         ])->save();
 
         Auth::login($member, remember: true);

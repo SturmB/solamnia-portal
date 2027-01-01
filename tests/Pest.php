@@ -1,5 +1,6 @@
 <?php
 
+use App\Services\Lldap;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
@@ -17,3 +18,11 @@ use Tests\TestCase;
 pest()->extend(TestCase::class)
     ->use(RefreshDatabase::class)
     ->in('Feature');
+
+/**
+ * LLDAP answers that nobody has the departing Member's username.
+ */
+function fakeAbsentDirectoryUser(): void
+{
+    test()->mock(Lldap::class)->shouldReceive('findUser')->andReturnNull();
+}

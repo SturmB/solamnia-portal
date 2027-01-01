@@ -3,9 +3,15 @@
 use App\Actions\EndMembership;
 use App\Enums\DepartureReason;
 use App\Enums\DirectoryIdentityStatus;
+use App\Enums\InviteStatus;
+use App\Models\Invite;
+use App\Models\Subscriber;
 use App\Models\User;
+use App\Notifications\MediaServerInviteComing;
 use App\Services\Lldap;
 use Illuminate\Auth\Access\AuthorizationException;
+use Illuminate\Http\Client\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
 
 beforeEach(function (): void {
@@ -19,6 +25,7 @@ beforeEach(function (): void {
 });
 
 test('records a departure when a Member leaves', function (): void {
+    fakeAbsentDirectoryUser();
     $this->freezeSecond();
 
     $member = User::factory()->sso()->create();
@@ -60,6 +67,7 @@ test('a Member cannot leave on behalf of another Member', function (): void {
 });
 
 test('leaving twice returns the original departure', function (): void {
+    $this->mock(Lldap::class)->shouldReceive('findUser')->once()->andReturnNull();
     $this->freezeSecond();
 
     $member = User::factory()->sso()->create();
@@ -81,6 +89,7 @@ test('leaving twice returns the original departure', function (): void {
 });
 
 test('the Admin can remove a Member', function (?string $oidcSub): void {
+    fakeAbsentDirectoryUser();
     $this->freezeSecond();
 
     $admin = User::factory()->admin()->create();
@@ -103,6 +112,80 @@ test('the Admin can remove a Member', function (?string $oidcSub): void {
     'before first SSO login' => [null],
     'after first SSO login' => ['authelia-sub-1'],
 ]);
+
+test('removing a Member invalidates only their sessions', function (): void {
+    fakeAbsentDirectoryUser();
+    $admin = User::factory()->admin()->create();
+    $member = User::factory()->sso()->create();
+    $otherMember = User::factory()->sso()->create();
+
+    $this->actingAs($admin);
+
+    DB::table('sessions')->insert([
+        [
+            'id' => 'desktop',
+            'user_id' => $member->id,
+            'payload' => '',
+            'last_activity' => now()->timestamp,
+        ],
+        [
+            'id' => 'phone',
+            'user_id' => $member->id,
+            'payload' => '',
+            'last_activity' => now()->timestamp,
+        ],
+        [
+            'id' => 'other',
+            'user_id' => $otherMember->id,
+            'payload' => '',
+            'last_activity' => now()->timestamp,
+        ],
+    ]);
+
+    app(EndMembership::class)->remove($admin, $member);
+
+    $this->assertDatabaseMissing('sessions', ['user_id' => $member->id]);
+    $this->assertDatabaseHas('sessions', ['user_id' => $otherMember->id]);
+});
+
+test('removing a Member clears only their notifications and Subscriber enrollment', function (): void {
+    fakeAbsentDirectoryUser();
+    $admin = User::factory()->admin()->create();
+    $member = User::factory()->sso()->create();
+    $otherMember = User::factory()->sso()->create();
+
+    foreach ([$member, $otherMember] as $user) {
+        Subscriber::factory()->create(['email' => $user->email]);
+        $user->notify(new MediaServerInviteComing);
+    }
+
+    $this->actingAs($admin);
+
+    $departure = app(EndMembership::class)->remove($admin, $member);
+
+    $this->assertModelExists($departure);
+    $this->assertDatabaseMissing('notifications', ['notifiable_id' => $member->id]);
+    $this->assertDatabaseMissing('subscribers', ['email' => $member->email]);
+    $this->assertDatabaseHas('notifications', ['notifiable_id' => $otherMember->id]);
+    $this->assertDatabaseHas('subscribers', ['email' => $otherMember->email]);
+});
+
+test('removing a Member revokes only their pending Invite', function (): void {
+    fakeAbsentDirectoryUser();
+
+    $admin = User::factory()->admin()->create();
+    $member = User::factory()->sso()->create();
+
+    $invite = Invite::factory()->create(['email' => $member->email]);
+    $otherInvite = Invite::factory()->create();
+
+    $this->actingAs($admin);
+
+    app(EndMembership::class)->remove($admin, $member);
+
+    expect($invite->fresh()->status())->toBe(InviteStatus::Revoked)
+        ->and($otherInvite->fresh()->status())->toBe(InviteStatus::Pending);
+});
 
 test('unauthorized Removal is refused', function (
     string $authenticated,
@@ -218,4 +301,92 @@ test('an unreachable directory requires Admin review', function (): void {
 
     expect($departure->checkDirectoryIdentity(app(Lldap::class)))
         ->toBe(DirectoryIdentityStatus::NeedsReview);
+});
+
+test('ending a Membership deletes only a verified LLDAP entry', function (
+    array $responses,
+    int $deletions,
+    bool $cleaned,
+): void {
+    Http::fake([
+        'lldap/auth/simple/login' => Http::response(['token' => 'jwt-abc']),
+        'lldap/api/graphql' => Http::sequence($responses),
+    ]);
+
+    $admin = User::factory()->admin()->create();
+    $member = User::factory()->sso()->create([
+        'username' => 'alice',
+        'email' => 'alice@example.com',
+    ]);
+
+    $this->actingAs($admin);
+
+    $departure = app(EndMembership::class)->remove($admin, $member);
+
+    $deleteRequests = Http::recorded(fn (Request $request): bool => $request->url() === 'https://lldap/api/graphql'
+        && str_contains($request['query'], 'deleteUser')
+        && $request['variables'] === ['userId' => 'alice']);
+
+    expect($deleteRequests)->toHaveCount($deletions)
+        ->and($departure->fresh()->directory_cleaned_at !== null)->toBe($cleaned);
+
+    $this->assertModelMissing($member);
+})->with([
+    'verified and deleted' => [
+        [
+            ['data' => ['users' => [['id' => 'alice', 'email' => 'alice@example.com']]]],
+            ['data' => ['deleteUser' => ['ok' => true]]],
+        ],
+        1,
+        true,
+    ],
+    'already absent' => [
+        [['data' => ['users' => []]]],
+        0,
+        true,
+    ],
+    'different email' => [
+        [['data' => ['users' => [['id' => 'alice', 'email' => 'someone-else@example.com']]]]],
+        0,
+        false,
+    ],
+    'failed lookup' => [
+        [['errors' => [['message' => 'Lookup failed']]]],
+        0,
+        false,
+    ],
+    'failed deletion' => [
+        [
+            ['data' => ['users' => [['id' => 'alice', 'email' => 'alice@example.com']]]],
+            ['errors' => [['message' => 'Deletion failed']]],
+        ],
+        1,
+        false,
+    ],
+]);
+
+test('portal access ends before LLDAP is contacted', function (): void {
+    $admin = User::factory()->admin()->create();
+    $member = User::factory()->sso()->create();
+
+    DB::table('sessions')->insert([
+        'id' => 'desktop',
+        'user_id' => $member->id,
+        'payload' => '',
+        'last_activity' => now()->timestamp,
+    ]);
+
+    $this->mock(Lldap::class)
+        ->shouldReceive('findUser')
+        ->once()
+        ->andReturnUsing(function () use ($member): null {
+            $this->assertModelMissing($member);
+            $this->assertDatabaseMissing('sessions', ['user_id' => $member->id]);
+
+            return null;
+        });
+
+    $this->actingAs($admin);
+
+    app(EndMembership::class)->remove($admin, $member);
 });

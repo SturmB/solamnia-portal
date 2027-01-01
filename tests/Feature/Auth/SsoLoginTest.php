@@ -1,5 +1,7 @@
 <?php
 
+use App\Enums\DepartureReason;
+use App\Models\Departure;
 use App\Models\User;
 use Illuminate\Support\Facades\Http;
 use Laravel\Socialite\Socialite;
@@ -167,6 +169,65 @@ test('a former Member cannot return through stale SSO claims', function (array $
         [['id' => 'testmember', 'email' => 'someone-else@example.com']],
     ],
 ]);
+
+test('a departed Member who still exists in LLDAP cannot be recreated through SSO', function (
+    ?string $username,
+    ?string $oidcSub,
+): void {
+    Departure::create([
+        'original_user_id' => 1,
+        'username' => $username,
+        'email' => 'member@example.com',
+        'oidc_sub' => $oidcSub,
+        'reason' => DepartureReason::Leaving,
+        'ended_at' => now(),
+    ]);
+
+    fakeLldapUsers([
+        ['id' => 'testmember', 'email' => 'member@example.com'],
+    ]);
+
+    Socialite::fake('authelia', autheliaUser());
+
+    $this->get(route('auth.callback'))
+        ->assertForbidden();
+
+    $this->assertGuest();
+    $this->assertDatabaseCount('users', 0);
+})->with([
+    'before first SSO login' => ['testmember', null],
+    'after first SSO login' => [null, 'authelia-sub-1'],
+]);
+
+test('a former Member can return through a new Invite', function (): void {
+    Departure::create([
+        'original_user_id' => 999,
+        'username' => 'testmember',
+        'email' => 'member@example.com',
+        'oidc_sub' => 'authelia-sub-1',
+        'reason' => DepartureReason::Leaving,
+        'ended_at' => now()->subYear(),
+    ]);
+
+    $member = User::factory()->create([
+        'username' => 'testmember',
+        'email' => 'member@example.com',
+        'password' => null,
+        'oidc_sub' => null,
+    ]);
+
+    fakeLldapUsers([
+        ['id' => 'testmember', 'email' => 'member@example.com'],
+    ]);
+
+    Socialite::fake('authelia', autheliaUser());
+
+    $this->get(route('auth.callback'))
+        ->assertRedirectToRoute('dashboard');
+
+    $this->assertAuthenticatedAs($member);
+    expect($member->fresh()->oidc_sub)->toBe('authelia-sub-1');
+});
 
 test('stale SSO claims cannot bind to a newly invited Member', function (): void {
     $member = User::factory()->create([

@@ -1,6 +1,9 @@
 <?php
 
+use App\Actions\EndMembership;
 use App\Models\User;
+use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Cookie;
 use Laravel\Fortify\Features;
 
 test('login screen can be rendered', function (): void {
@@ -84,6 +87,68 @@ test('users can logout', function (): void {
     $response = $this->actingAs($user)->post(route('logout'));
 
     $response->assertRedirect(route('home'));
+
+    $this->assertGuest();
+});
+
+test('a remembered login cannot restore access after leaving', function (): void {
+    fakeAbsentDirectoryUser();
+    $member = User::factory()->sso()->create();
+
+    Auth::login($member, remember: true);
+    $cookie = Cookie::queued(Auth::guard()->getRecallerName());
+
+    app(EndMembership::class)->leave($member);
+
+    $this->flushSession();
+    Auth::forgetGuards();
+
+    $this->withCookie($cookie->getName(), $cookie->getValue())
+        ->get(route('kb.index'))
+        ->assertRedirectToRoute('login');
+
+    $this->assertGuest();
+});
+
+test('an existing session cannot retain access after leaving', function (): void {
+    fakeAbsentDirectoryUser();
+    $member = User::factory()->sso()->create();
+
+    Auth::login($member);
+
+    app(EndMembership::class)->leave($member);
+
+    Auth::forgetGuards();
+
+    $this->get(route('kb.index'))
+        ->assertRedirectToRoute('login');
+
+    $this->assertGuest();
+});
+
+test('a backup login cannot restore access after leaving', function (): void {
+    fakeAbsentDirectoryUser();
+    $member = User::factory()->sso()->create(['password' => 'password']);
+
+    $passkey = $member->passkeys()->create([
+        'name' => 'Test passkey',
+        'credential_id' => 'test-credential',
+        'credential' => [],
+    ]);
+
+    Auth::login($member);
+
+    app(EndMembership::class)->leave($member);
+
+    $this->flushSession();
+    Auth::forgetGuards();
+
+    $this->assertModelMissing($passkey);
+
+    $this->post(route('login.store'), [
+        'email' => $member->email,
+        'password' => 'password',
+    ])->assertSessionHasErrors('email');
 
     $this->assertGuest();
 });

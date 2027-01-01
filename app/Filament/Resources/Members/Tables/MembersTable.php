@@ -26,7 +26,7 @@ class MembersTable
                     ->label('Retry media-server invite')
                     ->icon(Heroicon::OutlinedArrowPath)
                     ->action(function (User $record): void {
-                        ShareMediaLibraries::dispatch($record->email);
+                        ShareMediaLibraries::dispatch($record);
                         Notification::make()
                             ->title('Media-server invite queued')
                             ->success()

@@ -17,6 +17,7 @@ use Override;
     'oidc_sub',
     'reason',
     'ended_at',
+    'directory_cleaned_at',
 ])]
 class Departure extends Model
 {
@@ -58,6 +59,7 @@ class Departure extends Model
         return [
             'reason' => DepartureReason::class,
             'ended_at' => 'datetime',
+            'directory_cleaned_at' => 'datetime',
         ];
     }
 }

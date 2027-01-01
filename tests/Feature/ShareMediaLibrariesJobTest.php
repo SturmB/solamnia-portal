@@ -4,6 +4,7 @@ use App\Contracts\MediaServer;
 use App\Exceptions\MediaServerConfigurationException;
 use App\Exceptions\MediaServerException;
 use App\Jobs\ShareMediaLibraries;
+use App\Models\User;
 use App\Services\Plex;
 use Illuminate\Support\Facades\Http;
 
@@ -12,6 +13,8 @@ beforeEach(function (): void {
     Http::preventStrayRequests();
 
     config(['services.pushover.token' => 'pushover-token', 'services.pushover.user' => 'pushover-user']);
+
+    $this->member = User::factory()->create(['email' => 'sturm@example.com']);
 });
 
 it('resolves Plex as the media server', function (): void {
@@ -24,7 +27,7 @@ it('shares the libraries with the email through the seam', function (): void {
         $mock->shouldReceive('share')->once()->with('sturm@example.com');
     });
 
-    ShareMediaLibraries::dispatchSync('sturm@example.com');
+    ShareMediaLibraries::dispatchSync($this->member);
 });
 
 it('is a no-op when the media server is unconfigured', function (): void {
@@ -33,7 +36,7 @@ it('is a no-op when the media server is unconfigured', function (): void {
         $mock->shouldNotReceive('share');
     });
 
-    ShareMediaLibraries::dispatchSync('sturm@example.com');
+    ShareMediaLibraries::dispatchSync($this->member);
 });
 
 it('gives up at once on a configuration failure, without retrying', function (): void {
@@ -42,21 +45,21 @@ it('gives up at once on a configuration failure, without retrying', function ():
         $mock->shouldReceive('share')->once()->andThrow(new MediaServerConfigurationException('No library ids'));
     });
 
-    rescue(fn () => ShareMediaLibraries::dispatchSync('sturm@example.com'), report: false);
+    rescue(fn () => ShareMediaLibraries::dispatchSync($this->member), report: false);
 
     Http::assertSent(fn ($request): bool => $request->url() === 'https://api.pushover.net/1/messages.json'
         && str_contains($request['message'], 'No library ids'));
 });
 
 it('retries a small fixed number of times with backoff', function (): void {
-    $job = new ShareMediaLibraries('sturm@example.com');
+    $job = new ShareMediaLibraries($this->member);
 
     expect($job->tries)->toBe(3)
         ->and($job->backoff)->toBe([60, 300]);
 });
 
 it('fires Pushover once retries are exhausted', function (): void {
-    new ShareMediaLibraries('sturm@example.com')
+    new ShareMediaLibraries($this->member)
         ->failed(new MediaServerException('plex.tv responded 500: boom'));
 
     Http::assertSent(fn ($request): bool => $request->url() === 'https://api.pushover.net/1/messages.json'
